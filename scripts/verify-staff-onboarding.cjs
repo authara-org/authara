@@ -196,12 +196,13 @@ async function run() {
       can_accept_invitation: false,
       can_create_organization: false,
     });
-    for (const audience of ["admin", "operator"]) {
-      assert.equal((await tokenLogin(guest.request, staff, audience)).status(), 403);
-    }
-    const refreshed = await guest.request.post(new URL("tokens/refresh", api).href, {
-      data: { refresh_token: credentials.refresh_token, audience: "app" },
+    const refresh = (audience) => guest.request.post(new URL("tokens/refresh", api).href, {
+      data: { refresh_token: credentials.refresh_token, audience },
     });
+    for (const audience of ["admin", "operator"]) {
+      assert.equal((await refresh(audience)).status(), 403);
+    }
+    const refreshed = await refresh("app");
     assert.equal(refreshed.status(), 200);
     const tokens = await refreshed.json();
     const headers = { Authorization: `Bearer ${tokens.access_token}` };
