@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/authara-org/authara/compare/v0.36.0...v0.37.0) (2026-12-10)
+
+
+### Features
+
+* add instance setup and staff accounts (BAU-637–BAU-644) ([#105](https://github.com/authara-org/authara/issues/105)) ([47f9296](https://github.com/authara-org/authara/commit/47f92965e05ba2de9a6d76a3e8f2c9a3c9972e9c))
+
 ## [0.36.0](https://github.com/authara-org/authara/compare/v0.35.0...v0.36.0) (2026-11-21)
 
 
