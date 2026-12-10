@@ -24,18 +24,20 @@ import (
 )
 
 type Config struct {
-	SetupKey               string
-	Store                  *store.Store
-	Tx                     *tx.Manager
-	WebhookPublisher       webhook.Publisher
-	Logger                 *logging.Logger
-	AccessPolicy           accesspolicy.EmailAccessPolicy
-	OAuthProviders         oauth.OAuthProviders
-	Organizations          *organization.Service
-	AccessTokenRevocations *token.AccessTokenRevocations
-	PasswordMinimumLength  int
-	SecurityEvents         securityevent.Recorder
-	AppleCredentials       AppleCredentialLifecycle
+	StaffInvitationOrigin       string
+	StaffInvitationEmailEnabled bool
+	SetupKey                    string
+	Store                       *store.Store
+	Tx                          *tx.Manager
+	WebhookPublisher            webhook.Publisher
+	Logger                      *logging.Logger
+	AccessPolicy                accesspolicy.EmailAccessPolicy
+	OAuthProviders              oauth.OAuthProviders
+	Organizations               *organization.Service
+	AccessTokenRevocations      *token.AccessTokenRevocations
+	PasswordMinimumLength       int
+	SecurityEvents              securityevent.Recorder
+	AppleCredentials            AppleCredentialLifecycle
 }
 
 type AppleCredentialLifecycle interface {
@@ -44,19 +46,21 @@ type AppleCredentialLifecycle interface {
 }
 
 type Service struct {
-	setupConfigured        bool
-	setupKeyHash           [sha256.Size]byte
-	store                  *store.Store
-	tx                     *tx.Manager
-	webhookPublisher       webhook.Publisher
-	logger                 *logging.Logger
-	accessPolicy           accesspolicy.EmailAccessPolicy
-	oauthProviders         oauth.OAuthProviders
-	organizations          *organization.Service
-	accessTokenRevocations *token.AccessTokenRevocations
-	passwordMinimumLength  int
-	securityEvents         securityevent.Recorder
-	appleCredentials       AppleCredentialLifecycle
+	staffInvitationOrigin       string
+	staffInvitationEmailEnabled bool
+	setupConfigured             bool
+	setupKeyHash                [sha256.Size]byte
+	store                       *store.Store
+	tx                          *tx.Manager
+	webhookPublisher            webhook.Publisher
+	logger                      *logging.Logger
+	accessPolicy                accesspolicy.EmailAccessPolicy
+	oauthProviders              oauth.OAuthProviders
+	organizations               *organization.Service
+	accessTokenRevocations      *token.AccessTokenRevocations
+	passwordMinimumLength       int
+	securityEvents              securityevent.Recorder
+	appleCredentials            AppleCredentialLifecycle
 }
 
 type emailAllowPolicy interface {
@@ -78,19 +82,21 @@ func New(cfg Config) *Service {
 	}
 
 	return &Service{
-		setupConfigured:        cfg.SetupKey != "",
-		setupKeyHash:           sha256.Sum256([]byte(cfg.SetupKey)),
-		store:                  cfg.Store,
-		tx:                     cfg.Tx,
-		webhookPublisher:       pub,
-		logger:                 cfg.Logger,
-		accessPolicy:           access,
-		oauthProviders:         cfg.OAuthProviders,
-		organizations:          cfg.Organizations,
-		accessTokenRevocations: cfg.AccessTokenRevocations,
-		passwordMinimumLength:  cfg.PasswordMinimumLength,
-		securityEvents:         securityEvents,
-		appleCredentials:       cfg.AppleCredentials,
+		staffInvitationOrigin:       cfg.StaffInvitationOrigin,
+		staffInvitationEmailEnabled: cfg.StaffInvitationEmailEnabled,
+		setupConfigured:             cfg.SetupKey != "",
+		setupKeyHash:                sha256.Sum256([]byte(cfg.SetupKey)),
+		store:                       cfg.Store,
+		tx:                          cfg.Tx,
+		webhookPublisher:            pub,
+		logger:                      cfg.Logger,
+		accessPolicy:                access,
+		oauthProviders:              cfg.OAuthProviders,
+		organizations:               cfg.Organizations,
+		accessTokenRevocations:      cfg.AccessTokenRevocations,
+		passwordMinimumLength:       cfg.PasswordMinimumLength,
+		securityEvents:              securityEvents,
+		appleCredentials:            cfg.AppleCredentials,
 	}
 }
 

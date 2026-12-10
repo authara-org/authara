@@ -109,6 +109,20 @@ var templateCatalog = []TemplateDefinition{
 		},
 	},
 	{
+		Key:                    domain.EmailTemplateStaffInvitation,
+		DisplayName:            "Staff invitation",
+		Description:            "Sent to the exact mailbox invited to enroll as staff.",
+		DefaultSubjectTemplate: "Set up your Authara staff account",
+		DefaultTextTemplate:    "Open {{invite_url}} to set up your staff account. This link expires at {{expires_at}}.",
+		DefaultHTMLTemplate:    `<p><a href="{{invite_url}}">Set up your staff account</a></p><p>This link expires at {{expires_at}}.</p>`,
+		AvailableVariables:     []string{TemplateVariableInviteURL, TemplateVariableExpiresAt},
+		RequiredBodyVariables:  []string{TemplateVariableInviteURL},
+		SampleData: TemplateData{
+			TemplateVariableInviteURL: "https://authara.example/auth/staff/accept#example",
+			TemplateVariableExpiresAt: "2026-06-24T12:00:00Z",
+		},
+	},
+	{
 		Key:                    domain.EmailTemplateOrganizationInvite,
 		DisplayName:            "Organization invitation",
 		Description:            "Sent when a user is invited to join an organization.",

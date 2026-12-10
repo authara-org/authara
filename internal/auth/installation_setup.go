@@ -11,6 +11,7 @@ import (
 	"github.com/authara-org/authara/internal/domain"
 	"github.com/authara-org/authara/internal/http/kit/validation"
 	"github.com/authara-org/authara/internal/identity"
+	"github.com/authara-org/authara/internal/session/roles"
 	"github.com/authara-org/authara/internal/store"
 	"github.com/authara-org/authara/internal/webhook"
 )
@@ -73,7 +74,7 @@ func (s *Service) ClaimInstallation(ctx context.Context, key string, in StaffPas
 		if err != nil {
 			return err
 		}
-		for _, role := range []string{"admin", "operator"} {
+		for _, role := range []string{roles.DBAdminRoleName, roles.DBOperatorRoleName} {
 			if err := s.store.AddUserPlatformRoleByName(ctx, user.ID, role); err != nil {
 				return err
 			}

@@ -318,6 +318,7 @@ func (s *Store) DeleteUserEmailReferences(ctx context.Context, userID uuid.UUID,
 		query string
 		args  []any
 	}{
+		{`DELETE FROM staff_invitations WHERE email = $1 OR accepted_user_id = $2`, []any{email, userID}},
 		{`DELETE FROM organization_invitations WHERE lower(email) = $1 OR accepted_by_user_id = $2`, []any{email, userID}},
 		{`DELETE FROM email_jobs WHERE lower(to_email) = $1`, []any{email}},
 		{`DELETE FROM pending_signup_actions WHERE lower(email) = $1`, []any{email}},

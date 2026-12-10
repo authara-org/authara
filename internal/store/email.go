@@ -206,6 +206,7 @@ func (s *Store) MarkEmailJobSent(ctx context.Context, jobID uuid.UUID, processin
 		UPDATE email_jobs
 		SET status = $1,
 		    sent_at = $2,
+		    template_data = CASE WHEN template = 'staff_invitation' THEN NULL ELSE template_data END,
 		    processing_started_at = NULL,
 		    last_error = NULL,
 		    terminal_reason = NULL,
@@ -247,6 +248,7 @@ func (s *Store) MarkEmailJobFailed(
 		    last_error = $2,
 		    processing_started_at = NULL,
 		    terminal_reason = $3,
+		    template_data = CASE WHEN template = 'staff_invitation' THEN NULL ELSE template_data END,
 		    failed_at = $4
 		WHERE id = $5
 		  AND status = $6

@@ -156,18 +156,20 @@ func NewServices(app *App) (Services, error) {
 		}
 	}
 	authService := auth.New(auth.Config{
-		SetupKey:               setupKey,
-		Store:                  app.Store,
-		Tx:                     txManager,
-		OAuthProviders:         oauthProviders,
-		WebhookPublisher:       webhookPublisher,
-		Logger:                 app.Logger,
-		AccessPolicy:           accessPolicy,
-		Organizations:          organizationService,
-		AccessTokenRevocations: accessTokenRevocations,
-		PasswordMinimumLength:  app.Config.Authentication.PasswordMinimumLength,
-		SecurityEvents:         securityEventService,
-		AppleCredentials:       appleCredentials,
+		StaffInvitationOrigin:       app.Config.Values.PublicURL,
+		StaffInvitationEmailEnabled: app.Config.Startup().Email.IsDeliverable(),
+		SetupKey:                    setupKey,
+		Store:                       app.Store,
+		Tx:                          txManager,
+		OAuthProviders:              oauthProviders,
+		WebhookPublisher:            webhookPublisher,
+		Logger:                      app.Logger,
+		AccessPolicy:                accessPolicy,
+		Organizations:               organizationService,
+		AccessTokenRevocations:      accessTokenRevocations,
+		PasswordMinimumLength:       app.Config.Authentication.PasswordMinimumLength,
+		SecurityEvents:              securityEventService,
+		AppleCredentials:            appleCredentials,
 	})
 
 	sessionService := session.New(session.SessionConfig{
