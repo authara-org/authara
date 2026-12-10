@@ -6,10 +6,14 @@ import (
 
 	"github.com/authara-org/authara/internal/domain"
 	"github.com/authara-org/authara/internal/http/handlers/meta"
+	"github.com/authara-org/authara/internal/http/kit/httpctx"
+	"github.com/authara-org/authara/internal/http/kit/redirect"
 	"github.com/authara-org/authara/internal/http/kit/requesterror"
 	httpmiddleware "github.com/authara-org/authara/internal/http/middleware"
 	openapicontract "github.com/authara-org/authara/internal/http/openapi"
 	"github.com/authara-org/authara/internal/http/showcase"
+	"github.com/authara-org/authara/internal/session"
+	"github.com/authara-org/authara/internal/session/token"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
@@ -67,6 +71,54 @@ func requireUserUI(enabled func() bool) func(http.Handler) http.Handler {
 	}
 }
 
+func allowUserUIOr(enabled func() bool, exception func(*http.Request) bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if enabled != nil && !enabled() && !exception(r) {
+				http.NotFound(w, r)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func managementReturn(r *http.Request) bool {
+	target, _ := httpctx.ReturnTo(r.Context())
+	_, ok := redirect.ManagementAudience(target)
+	return ok
+}
+
+func managementRecovery(r *http.Request) bool {
+	target, _ := httpctx.ReturnTo(r.Context())
+	return redirect.ManagementRecovery(target)
+}
+
+func verifiedEmailHandoff(r *http.Request) bool {
+	_, ok := session.ReadEmailVerificationTransaction(r)
+	return ok
+}
+
+func pageReauthentication(mw Middlewares) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		app := mw.RequireAppAccessAuthWithRefresh(mw.RequireAppVerifiedEmailUI(next))
+		admin := mw.RequireAdminAccessAuthWithRefresh(mw.RequireAdminVerifiedEmailUI(mw.RequireAdminRole(next)))
+		operator := mw.RequireOperatorAccessAuthWithRefresh(mw.RequireOperatorVerifiedEmailUI(mw.RequireOperatorRole(next)))
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			target, _ := httpctx.ReturnTo(r.Context())
+			audience, _ := redirect.ManagementAudience(target)
+			switch audience {
+			case token.AudienceAdmin:
+				admin.ServeHTTP(w, r)
+			case token.AudienceOperator:
+				operator.ServeHTTP(w, r)
+			default:
+				app.ServeHTTP(w, r)
+			}
+		})
+	}
+}
+
 func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 	pass := func(next http.Handler) http.Handler { return next }
 	if mw.RequirePublicAPICSRF == nil {
@@ -110,6 +162,9 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 	r.Route("/auth", func(r chi.Router) {
 		r.Use(mw.ReturnTo)
 		userUI := requireUserUI(cfg.UserUIEnabled)
+		managementUI := allowUserUIOr(cfg.UserUIEnabled, managementReturn)
+		recoveryUI := allowUserUIOr(cfg.UserUIEnabled, managementRecovery)
+		emailVerificationUI := allowUserUIOr(cfg.UserUIEnabled, verifiedEmailHandoff)
 		r.Get("/oauth/microsoft/redirect", uih.MicrosoftRedirectPage)
 		if cfg.Dev {
 			showcaseHandler := showcase.New(uih.Render)
@@ -121,15 +176,32 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 		r.Group(func(r chi.Router) {
 			r.Use(mw.HTMX)
 			userRoutes := r.With(userUI)
+			r.Get("/setup", uih.SetupPage)
+			r.With(httpmiddleware.LimitRequestBody(16<<10), mw.RequireCSRF).Post("/setup", uih.SetupPost)
 			r.With(mw.OptionalAppAccessIdentity).Get("/invitations/accept", uih.InvitationAcceptPage)
 
 			// authara internals
 			userRoutes.Get("/successful-deletion", uih.SuccessfulDeletionPage)
 
+			r.With(managementUI, func(next http.Handler) http.Handler {
+				customer := mw.RedirectIfAuthenticated(next)
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if managementReturn(r) {
+						next.ServeHTTP(w, r)
+						return
+					}
+					customer.ServeHTTP(w, r)
+				})
+			}).Get("/login", uih.LoginPage)
+			r.With(managementUI, mw.RequireCSRF).Post("/login", uih.LoginPost)
+			r.With(managementUI, mw.RequireCSRF).Post("/passkeys/authenticate/options", uih.PasskeyAuthenticateOptionsPost)
+			r.With(managementUI, mw.RequireCSRF).Post("/passkeys/authenticate/finish", uih.PasskeyAuthenticateFinishPost)
+			r.With(managementUI, mw.RequireCSRF).Post("/sessions/logout", uih.LogoutPost)
+			r.With(managementUI, mw.RequireCSRF).Post("/sessions/refresh", uih.RefreshPost)
+
 			userRoutes.Group(func(r chi.Router) {
 				r.Use(mw.RedirectIfAuthenticated)
 
-				r.Get("/login", uih.LoginPage)
 				r.Get("/signup", uih.SignupPage)
 				r.Get("/provider-links/confirm", uih.ProviderLinkConfirmPage)
 			})
@@ -138,15 +210,10 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 				r.Use(mw.RequireCSRF)
 
 				r.Post("/signup", uih.SignupPost)
-				r.Post("/login", uih.LoginPost)
 				r.Post("/invitations/signup", uih.InvitationSignupPost)
 				r.Post("/invitations/login", uih.InvitationLoginPost)
-				r.Post("/passkeys/authenticate/options", uih.PasskeyAuthenticateOptionsPost)
-				r.Post("/passkeys/authenticate/finish", uih.PasskeyAuthenticateFinishPost)
 				r.Post("/provider-links/confirm", uih.ProviderLinkConfirmPost)
 				r.Post("/oauth/apple/proof", uih.AppleProviderProofPost)
-				r.Post("/sessions/logout", uih.LogoutPost)
-				r.Post("/sessions/refresh", uih.RefreshPost)
 			})
 
 			userRoutes.Group(func(r chi.Router) {
@@ -156,22 +223,28 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 				r.Get("/invitations/login", uih.InvitationLoginPage)
 			})
 
-			// Public recovery and challenge actions. Password reset is always available.
-			userRoutes.Group(func(r chi.Router) {
-				r.Use(mw.OptionalAppAccessIdentity)
+			r.With(recoveryUI, mw.OptionalAppAccessIdentity).Group(func(r chi.Router) {
 				r.Get("/password-reset", uih.PasswordResetPage)
+				r.With(mw.RequireCSRF).Post("/password-reset", uih.PasswordResetRequestPost)
+				r.With(mw.RequireCSRF).Post("/resend-challenge", uih.ResendChallengePost)
+			})
+			r.With(allowUserUIOr(cfg.UserUIEnabled, func(r *http.Request) bool {
+				return chi.URLParam(r, "action") == "password-reset" && managementRecovery(r)
+			}), mw.OptionalAppAccessIdentity).Group(func(r chi.Router) {
 				r.Get("/verify-challenge/{action}", uih.VerifyChallengePage)
+				r.With(mw.RequireCSRF).Post("/verify-challenge/{action}", uih.VerifyChallengePost)
+			})
+			r.With(emailVerificationUI).Group(func(r chi.Router) {
 				r.Get("/verify-email", uih.EmailVerificationPage)
-
-				r.Group(func(r chi.Router) {
-					r.Use(mw.RequireCSRF)
-
-					r.Post("/password-reset", uih.PasswordResetRequestPost)
-					r.Post("/verify-challenge/{action}", uih.VerifyChallengePost)
-					r.Post("/resend-challenge", uih.ResendChallengePost)
-					r.Post("/verify-email", uih.EmailVerificationStartPost)
-					r.Post("/verify-email/complete", uih.EmailVerificationCompletePost)
-				})
+				r.With(mw.RequireCSRF).Post("/verify-email", uih.EmailVerificationStartPost)
+				r.With(mw.RequireCSRF).Post("/verify-email/complete", uih.EmailVerificationCompletePost)
+			})
+			r.With(managementUI, pageReauthentication(mw)).Group(func(r chi.Router) {
+				r.Get("/reauthenticate", uih.ReauthenticatePage)
+				r.Get("/reauthenticate/complete", uih.ReauthenticationCompletePage)
+				r.With(mw.RequireCSRF).Post("/reauthenticate/password", uih.ReauthenticatePasswordPost)
+				r.With(mw.RequireCSRF).Post("/reauthenticate/passkeys/options", uih.ReauthenticatePasskeyOptionsPost)
+				r.With(mw.RequireCSRF).Post("/reauthenticate/passkeys/finish", uih.ReauthenticatePasskeyFinishPost)
 			})
 
 			// Email-change completion must use the initiating authenticated session.
@@ -219,8 +292,6 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 				// password pages
 				r.Get("/providers/password/add", uih.AddPasswordPage)
 				r.Get("/providers/password/change", uih.ChangePasswordPage)
-				r.Get("/reauthenticate", uih.ReauthenticatePage)
-				r.Get("/reauthenticate/complete", uih.ReauthenticationCompletePage)
 
 				r.Group(func(r chi.Router) {
 					r.Use(mw.RequireCSRF)
@@ -233,9 +304,6 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 					r.Post("/sessions/revoke-other", uih.RevokeOtherSessionsPost)
 
 					r.Post("/providers/password/change", uih.PasswordChangePost)
-					r.Post("/reauthenticate/password", uih.ReauthenticatePasswordPost)
-					r.Post("/reauthenticate/passkeys/options", uih.ReauthenticatePasskeyOptionsPost)
-					r.Post("/reauthenticate/passkeys/finish", uih.ReauthenticatePasskeyFinishPost)
 
 					r.Group(func(r chi.Router) {
 						r.Use(mw.RequireRecentAuthenticationUI)

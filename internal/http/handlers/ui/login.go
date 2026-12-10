@@ -29,6 +29,15 @@ func (h *UIHandler) LoginPage(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(httpctx.WithFlash(r.Context(), msg))
 	}
 
+	if _, management := redirect.ManagementAudience(httpctx.ReturnToOrDefault(r.Context())); management {
+		providers := h.OAuthProviders.Providers
+		if h.UserUIEnabled != nil && !h.UserUIEnabled() {
+			providers = nil
+		}
+		_ = h.Render(w, r, http.StatusOK, authview.ManagementLogin(providers, h.usernameLoginEnabled(), h.appName()))
+		return
+	}
+
 	_ = h.Render(
 		w,
 		r,
@@ -94,7 +103,7 @@ func (h *UIHandler) LoginPost(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	credentials, err := h.Session.CreateSessionWithOrganizationState(ctx, user.ID, audience, domain.AuthenticationMethodPassword, ua, now, httputil.ClientIPString(r))
 	if err != nil {
-		h.renderFormError(w, r, http.StatusUnprocessableEntity, "This account is disabled.", authview.LoginForm(usernameLoginEnabled))
+		h.renderFormError(w, r, http.StatusUnprocessableEntity, invalidCredentialsMessage, authview.LoginForm(usernameLoginEnabled))
 		return
 	}
 

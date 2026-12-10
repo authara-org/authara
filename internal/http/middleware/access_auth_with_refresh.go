@@ -106,6 +106,13 @@ func RequireAccessAuthWithRefreshPolicy(
 
 			// 3) Not authenticated -> redirect to login (HTMX-safe)
 			returnTo := httpctx.ReturnToOrDefault(ctx)
+			if audience != token.AudienceApp {
+				if intended, ok := redirect.ManagementAudience(r.URL.RequestURI()); r.Method == http.MethodGet && ok && intended == audience {
+					returnTo = r.URL.RequestURI()
+				} else if intended, ok := redirect.ManagementAudience(returnTo); !ok || intended != audience {
+					returnTo = "/auth/" + string(audience)
+				}
+			}
 
 			loginURL := redirect.WithReturnTo("/auth/login", returnTo)
 			redirect.Redirect(w, r, loginURL, http.StatusSeeOther)

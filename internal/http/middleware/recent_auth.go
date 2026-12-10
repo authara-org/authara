@@ -10,6 +10,7 @@ import (
 
 	"github.com/authara-org/authara/internal/domain"
 	"github.com/authara-org/authara/internal/http/kit/httpctx"
+	"github.com/authara-org/authara/internal/http/kit/redirect"
 	"github.com/authara-org/authara/internal/http/kit/response"
 	"github.com/authara-org/authara/internal/session"
 	"github.com/google/uuid"
@@ -92,9 +93,16 @@ func writeRecentAuthenticationRequired(w http.ResponseWriter, reauthenticateURL 
 
 func recentAuthenticationURL(r *http.Request, challengeID uuid.UUID) string {
 	returnTo := "/auth/account"
+	audience, management := redirect.ManagementAudience(r.URL.RequestURI())
+	if management {
+		returnTo = "/auth/" + string(audience)
+	}
 	if raw := r.Referer(); raw != "" {
 		if parsed, err := url.Parse(raw); err == nil && parsed.Host == r.Host && strings.HasPrefix(parsed.Path, "/") {
-			returnTo = parsed.RequestURI()
+			incoming, native := redirect.ManagementAudience(parsed.RequestURI())
+			if !management || (native && incoming == audience) {
+				returnTo = parsed.RequestURI()
+			}
 		}
 	}
 	query := url.Values{}

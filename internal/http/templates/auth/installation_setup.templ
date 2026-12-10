@@ -1,0 +1,82 @@
+package auth
+
+import (
+	"github.com/authara-org/authara/internal/http/kit/redirect"
+	"github.com/authara-org/authara/internal/http/templates"
+	"github.com/authara-org/authara/internal/http/templates/components/button"
+	"github.com/authara-org/authara/internal/http/templates/components/csrf"
+	"github.com/authara-org/authara/internal/http/templates/components/form"
+)
+
+type SetupState struct {
+	AppName string
+	Ready bool
+	Unavailable bool
+	RequireVerification bool
+	UsernameEnabled bool
+	Email string
+	Username string
+	Message string
+	Field string
+}
+
+templ InstallationSetup(page SetupState) {
+	@templates.PartialRender() {
+		@AuthLayout() {
+			@CardHeader()
+			if page.Ready {
+				@HeaderSection("Authara is ready", "Sign in with your owner credentials.")
+				if page.RequireVerification {
+					<p class="text-sm mb-4">Verify your email when prompted. If the code does not arrive, check the SMTP configuration and request a new code after delivery recovers.</p>
+				}
+				@managementSignInLinks()
+			} else if page.Unavailable {
+				@HeaderSection("Setup is unavailable", "Browser setup requires a fresh installation and its deployment setup key.")
+				@managementSignInLinks()
+			} else {
+				@HeaderSection("Set up "+page.AppName, "Continue if you installed Authara and have its deployment setup key.")
+				<form method="post" action="/auth/setup" class="space-y-4">
+					@csrf.CSRFInput()
+					@setupError(page.Message, page.Field)
+					<label for="setup-key">Setup key</label>
+					@form.Input(form.InputConfig{ID: "setup-key", Name: "setup_key", Type: form.Password, Required: true, Autocomplete: "off"})
+					<label for="setup-email">Email</label>
+					@form.Input(form.InputConfig{ID: "setup-email", Name: "email", Type: form.Email, Required: true, Value: page.Email, Autocomplete: "email"})
+					if page.UsernameEnabled {
+						<label for="setup-username">Username</label>
+						@form.Input(form.InputConfig{ID: "setup-username", Name: "username", Type: form.Text, Required: true, Value: page.Username, Autocomplete: "username"})
+					}
+					@newStaffPassword("setup-password")
+					@button.Button(button.ButtonConfig{Label: "Create instance owner"})
+				</form>
+			}
+		}
+	}
+}
+
+templ newStaffPassword(id string) {
+	<label for={ id }>Password</label>
+	<div x-data="{ show: false }" class="relative">
+		@form.Input(form.InputConfig{ID: id, Name: "password", Type: form.Password, Class: "!pr-12", Required: true, Autocomplete: "new-password", Attrs: templ.Attributes{":type": "show ? 'text' : 'password'"}})
+		@passwordToggleButton()
+	</div>
+}
+
+templ setupError(message, field string) {
+	if message != "" {
+		<div tabindex="-1" autofocus role="alert" class="p-3 text-red-700 dark:text-red-300">
+			if field != "" {
+				<a href={ templ.SafeURL("#"+field) } class="underline">{ message }</a>
+			} else {
+				{ message }
+			}
+		</div>
+	}
+}
+
+templ managementSignInLinks() {
+	<div class="space-y-2">
+		<a class="block underline" href={ templ.SafeURL(redirect.WithReturnTo("/auth/login", "/auth/admin")) }>Sign in to Authara Admin</a>
+		<a class="block underline" href={ templ.SafeURL(redirect.WithReturnTo("/auth/login", "/auth/operator")) }>Sign in to Authara Operator</a>
+	</div>
+}
