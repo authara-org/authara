@@ -84,7 +84,7 @@ func (h *APIHandler) CreateOrganizationForCurrentUser(ctx context.Context, reque
 		return createOrganizationForCurrentUserError(responseCodeInternalError(), "Account error."), nil
 	}
 	header := sessionHeader(h, r, accessToken, refreshToken)
-	body := toContractAuthSession(user, accessToken, refreshToken, h.organizationSessionState(org.ID))
+	body := toContractAuthSession(user, accessToken, refreshToken, h.organizationSessionState(user.AccountKind, org.ID))
 	return contract.CreateOrganizationForCurrentUser201HeadersResponse{Header: header, Body: body}, nil
 }
 

@@ -262,6 +262,27 @@ non-authoritative organization sentinel. Organization-scoped
 operations remain unavailable until invitation acceptance or organization
 creation rotates the session into an organization.
 
+An Authara-issued access token carries `account_kind`, either `standard` or
+`staff`. A token issued before this claim was introduced has standard account
+semantics until its normal expiry. Verifiers reject unknown kinds. They require
+a signed `staff` claim, `orgless: true`, the zero organization UUID and an
+empty organization role before treating an identity as staff. Verified email
+is a separate signed claim and remains subject to deployment policy.
+
+Staff sessions work without a customer organization in every organization
+mode. Their login response has `organization_state.status: not_applicable`
+with both organization actions disabled. `AuthUser`, the current-user
+response, and the trusted internal user lookup expose the stored
+`account_kind`. The current-user response omits `organization` for staff.
+Standard response shapes and organization semantics otherwise continue.
+
+Applications requesting a staff session must explicitly select the `app`
+audience on the API. Hosted sign-in derives the audience from its return path:
+`/operator` and `/auth/operator` target Authara's operator console, and the
+corresponding admin prefixes target the admin console. The accepting service
+must validate its intended audience. Management sessions require the matching
+Authara platform role. Application permissions belong to the application.
+
 Security-relevant guarantees must not be weakened.
 
 ## 8.1 Recent-authentication contract

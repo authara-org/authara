@@ -188,7 +188,7 @@ func (h *APIHandler) LoginWithMicrosoft(ctx context.Context, request contract.Lo
 		return microsoftLoginErrorWithHeaders(response.CodeInternalError, "Session error.", header), nil
 	}
 	copyHeaders(header, sessionHeader(h, r, credentials.AccessToken, credentials.RefreshToken))
-	state := h.organizationSessionState(credentials.ActiveOrganizationID)
+	state := h.organizationSessionState(credentials.AccountKind, credentials.ActiveOrganizationID)
 	body := toContractAuthSession(user, credentials.AccessToken, credentials.RefreshToken, state)
 	if !tokenSessionRequested(r) {
 		body = toContractCookieAuthSession(user, state)

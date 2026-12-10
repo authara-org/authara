@@ -185,6 +185,6 @@ func (h *APIHandler) contractSession(
 		return contract.AuthSession{}, nil, response.CodeInternalError, "Session error.", false
 	}
 	header := sessionHeader(h, r, credentials.AccessToken, credentials.RefreshToken)
-	state := h.organizationSessionState(credentials.ActiveOrganizationID)
+	state := h.organizationSessionState(credentials.AccountKind, credentials.ActiveOrganizationID)
 	return toContractAuthSession(user, credentials.AccessToken, credentials.RefreshToken, state), header, "", "", true
 }

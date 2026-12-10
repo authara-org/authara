@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/authara-org/authara/internal/auth"
+	"github.com/authara-org/authara/internal/domain"
 	"github.com/authara-org/authara/internal/http/kit/httpctx"
 	contract "github.com/authara-org/authara/internal/http/openapi"
 	"github.com/authara-org/authara/internal/store"
@@ -21,17 +22,26 @@ func (h *APIHandler) GetCurrentUser(ctx context.Context, _ contract.GetCurrentUs
 	if !ok {
 		return getCurrentUserError(responseCodeUnauthorized(), "Unauthorized"), nil
 	}
-	organizationID, organizationRole, code, message, ok := currentOrganization(ctx)
-	if !ok {
-		return getCurrentUserError(code, message), nil
-	}
 	user, err := h.Auth.GetUser(ctx, userID)
-	if err != nil {
+	if err != nil || !user.AccountKind.Valid() {
 		return getCurrentUserError(responseCodeUnauthorized(), "Unauthorized"), nil
 	}
-	org, err := h.Organizations.GetOrganization(ctx, organizationID)
-	if err != nil {
-		return getCurrentUserError(responseCodeUnauthorized(), "Unauthorized"), nil
+	var active *contract.OrganizationSummary
+	if user.AccountKind == domain.AccountKindStaff {
+		if httpctx.AccountKind(ctx) != domain.AccountKindStaff {
+			return getCurrentUserError(responseCodeUnauthorized(), "Unauthorized"), nil
+		}
+	} else {
+		organizationID, organizationRole, code, message, ok := currentOrganization(ctx)
+		if !ok {
+			return getCurrentUserError(code, message), nil
+		}
+		org, err := h.Organizations.GetOrganization(ctx, organizationID)
+		if err != nil {
+			return getCurrentUserError(responseCodeUnauthorized(), "Unauthorized"), nil
+		}
+		summary := toContractOrganizationSummary(org, organizationRole)
+		active = &summary
 	}
 	roles := make([]contract.CurrentUserRoles, 0, len(userRoles.List()))
 	for _, role := range userRoles.List() {
@@ -41,12 +51,13 @@ func (h *APIHandler) GetCurrentUser(ctx context.Context, _ contract.GetCurrentUs
 		Id:              user.ID,
 		Email:           openapi_types.Email(user.Email),
 		EmailVerified:   user.EmailVerifiedAt != nil,
+		AccountKind:     contract.AccountKind(user.AccountKind),
 		EmailVerifiedAt: user.EmailVerifiedAt,
 		Username:        user.Username,
 		Disabled:        user.DisabledAt != nil,
 		CreatedAt:       user.CreatedAt,
 		Roles:           roles,
-		Organization:    toContractOrganizationSummary(org, organizationRole),
+		Organization:    active,
 	}), nil
 }
 

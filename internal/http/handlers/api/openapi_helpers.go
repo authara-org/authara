@@ -51,6 +51,7 @@ func toContractAuthSession(user domain.User, accessToken, refreshToken string, s
 			Id:              user.ID,
 			Email:           openapi_types.Email(user.Email),
 			EmailVerified:   user.EmailVerifiedAt != nil,
+			AccountKind:     contract.AccountKind(user.AccountKind),
 			EmailVerifiedAt: user.EmailVerifiedAt,
 			Username:        user.Username,
 			Disabled:        user.DisabledAt != nil,
@@ -62,7 +63,10 @@ func toContractAuthSession(user domain.User, accessToken, refreshToken string, s
 	}
 }
 
-func (h *APIHandler) organizationSessionState(activeOrganizationID uuid.UUID) contract.OrganizationSessionState {
+func (h *APIHandler) organizationSessionState(kind domain.AccountKind, activeOrganizationID uuid.UUID) contract.OrganizationSessionState {
+	if kind == domain.AccountKindStaff {
+		return contract.OrganizationSessionState{Status: contract.NotApplicable}
+	}
 	mode := organization.OrgMode("")
 	if h.Organizations != nil {
 		mode = h.Organizations.Mode()

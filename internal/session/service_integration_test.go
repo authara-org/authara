@@ -1922,3 +1922,43 @@ func TestCanAccessAudience(t *testing.T) {
 		})
 	}
 }
+
+func TestStaffSessionKeepsOrglessIdentityOnRefresh(t *testing.T) {
+	tdb := testutil.OpenTestDB(t)
+	testutil.WithRollbackTx(t, tdb, func(ctx context.Context) {
+		now := time.Now().UTC()
+		staff, err := tdb.Store.CreateStaffUser(ctx, domain.User{
+			Email: "staff-session@example.com", Username: "staff-session", EmailVerifiedAt: &now,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc := newDBSessionService(t, tdb, 10*time.Minute)
+		for _, mode := range []organization.OrgMode{organization.OrgModeSingle, organization.OrgModeMulti, organization.OrgModePersonal} {
+			svc.organizations = organization.New(organization.Config{Store: tdb.Store, Tx: tdb.Tx, Mode: mode})
+			credentials, err := svc.CreateSessionWithOrganizationState(ctx, staff.ID, token.AudienceApp, domain.AuthenticationMethodPassword, "test", now, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if credentials.AccountKind != domain.AccountKindStaff || credentials.ActiveOrganizationID != uuid.Nil {
+				t.Fatalf("unexpected staff credentials in %s mode", mode)
+			}
+			access, refresh, err := svc.RefreshSession(ctx, credentials.RefreshToken, token.AudienceApp, now.Add(time.Second))
+			if err != nil {
+				t.Fatal(err)
+			}
+			id, err := svc.ValidateAccessToken(ctx, access, token.AudienceApp, now.Add(time.Second))
+			if err != nil || id.AccountKind != domain.AccountKindStaff || id.HasOrganization() || id.OrganizationRole != "" || !id.EmailVerified {
+				t.Fatalf("unexpected refreshed staff identity or error: %v", err)
+			}
+			for _, audience := range []token.Audience{token.AudienceAdmin, token.AudienceOperator, "invalid"} {
+				if _, err := svc.ValidateAccessToken(ctx, access, audience, now.Add(time.Second)); err == nil {
+					t.Fatalf("accepted app credential with %q audience", audience)
+				}
+				if _, _, err := svc.RefreshSession(ctx, refresh, audience, now.Add(time.Second)); !errors.Is(err, ErrForbidden) {
+					t.Fatalf("staff refresh against %q returned %v", audience, err)
+				}
+			}
+		}
+	})
+}

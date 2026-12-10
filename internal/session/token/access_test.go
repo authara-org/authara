@@ -462,6 +462,7 @@ func TestValidateAccessClaims(t *testing.T) {
 				OrgID:     uuid.New(),
 				OrgRole:   "owner",
 				RegisteredClaims: jwt.RegisteredClaims{
+					Audience:  jwt.ClaimStrings{string(AudienceApp)},
 					Subject:   uuid.New().String(),
 					IssuedAt:  jwt.NewNumericDate(now),
 					ExpiresAt: jwt.NewNumericDate(now.Add(5 * time.Minute)),

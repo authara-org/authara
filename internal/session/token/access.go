@@ -3,6 +3,7 @@ package token
 import (
 	"time"
 
+	"github.com/authara-org/authara/internal/domain"
 	"github.com/authara-org/authara/internal/session/roles"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -16,13 +17,18 @@ const (
 	AudienceOperator Audience = "operator"
 )
 
+func (a Audience) valid() bool {
+	return a == AudienceApp || a == AudienceAdmin || a == AudienceOperator
+}
+
 type AccessClaims struct {
-	SessionID     uuid.UUID    `json:"sid"`
-	OrgID         uuid.UUID    `json:"org_id"`
-	OrgRole       string       `json:"org_role"`
-	Orgless       bool         `json:"orgless,omitempty"`
-	Roles         []roles.Role `json:"roles"`
-	EmailVerified bool         `json:"email_verified"`
+	AccountKind   domain.AccountKind `json:"account_kind,omitempty"`
+	SessionID     uuid.UUID          `json:"sid"`
+	OrgID         uuid.UUID          `json:"org_id"`
+	OrgRole       string             `json:"org_role"`
+	Orgless       bool               `json:"orgless,omitempty"`
+	Roles         []roles.Role       `json:"roles"`
+	EmailVerified bool               `json:"email_verified"`
 
 	jwt.RegisteredClaims
 }
@@ -75,7 +81,7 @@ func (s *AccessTokenService) GenerateWithEmailVerification(
 	emailVerified bool,
 	now time.Time,
 ) (string, error) {
-	return s.generateWithEmailVerification(userID, sessionID, organizationID, organizationRole, false, audience, roles, emailVerified, now)
+	return s.generateWithEmailVerification(userID, sessionID, organizationID, organizationRole, false, domain.AccountKindStandard, audience, roles, emailVerified, now)
 }
 
 func (s *AccessTokenService) GenerateOrglessWithEmailVerification(
@@ -86,7 +92,19 @@ func (s *AccessTokenService) GenerateOrglessWithEmailVerification(
 	emailVerified bool,
 	now time.Time,
 ) (string, error) {
-	return s.generateWithEmailVerification(userID, sessionID, uuid.Nil, "", true, audience, roles, emailVerified, now)
+	return s.GenerateOrglessForAccount(userID, sessionID, audience, roles, domain.AccountKindStandard, emailVerified, now)
+}
+
+func (s *AccessTokenService) GenerateOrglessForAccount(
+	userID uuid.UUID,
+	sessionID uuid.UUID,
+	audience Audience,
+	roles roles.Roles,
+	kind domain.AccountKind,
+	emailVerified bool,
+	now time.Time,
+) (string, error) {
+	return s.generateWithEmailVerification(userID, sessionID, uuid.Nil, "", true, kind, audience, roles, emailVerified, now)
 }
 
 func (s *AccessTokenService) generateWithEmailVerification(
@@ -95,14 +113,19 @@ func (s *AccessTokenService) generateWithEmailVerification(
 	organizationID uuid.UUID,
 	organizationRole string,
 	orgless bool,
+	kind domain.AccountKind,
 	audience Audience,
 	roles roles.Roles,
 	emailVerified bool,
 	now time.Time,
 ) (string, error) {
+	if !kind.Valid() || !audience.valid() {
+		return "", ErrInvalidClaims
+	}
 	kid, key := s.keys.SigningKey()
 
 	claims := AccessClaims{
+		AccountKind:   kind,
 		SessionID:     sessionID,
 		OrgID:         organizationID,
 		OrgRole:       organizationRole,
@@ -195,6 +218,16 @@ func validateAccessClaims(claims *AccessClaims, now time.Time) error {
 	}
 
 	if claims.IssuedAt == nil || claims.Subject == "" || claims.SessionID == uuid.Nil {
+		return ErrInvalidClaims
+	}
+	if len(claims.Audience) != 1 || !Audience(claims.Audience[0]).valid() {
+		return ErrInvalidClaims
+	}
+	// Previously issued tokens omitted account_kind and represented standard accounts.
+	if claims.AccountKind == "" {
+		claims.AccountKind = domain.AccountKindStandard
+	}
+	if !claims.AccountKind.Valid() || (claims.AccountKind == domain.AccountKindStaff && !claims.Orgless) {
 		return ErrInvalidClaims
 	}
 	if claims.Orgless {

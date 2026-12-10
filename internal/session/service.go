@@ -56,6 +56,7 @@ type Credentials struct {
 	AccessToken          string
 	RefreshToken         string
 	ActiveOrganizationID uuid.UUID
+	AccountKind          domain.AccountKind
 }
 
 func New(cfg SessionConfig) *Service {
@@ -189,10 +190,15 @@ func (s *Service) createSession(
 			}
 		}
 
-		org, membership, err := s.organizations.DefaultOrganizationForUser(ctx, user.ID)
-		orgless := errors.Is(err, store.ErrOrganizationNotFound) && s.organizations.Mode() == organization.OrgModeSingle
-		if err != nil && !orgless {
-			return err
+		var org domain.Organization
+		var membership domain.OrganizationMembership
+		orgless := user.AccountKind == domain.AccountKindStaff
+		if !orgless {
+			org, membership, err = s.organizations.DefaultOrganizationForUser(ctx, user.ID)
+			orgless = errors.Is(err, store.ErrOrganizationNotFound) && s.organizations.Mode() == organization.OrgModeSingle
+			if err != nil && !orgless {
+				return err
+			}
 		}
 		if !orgless {
 			if err := s.store.LockOrganizationForKeyShare(ctx, org.ID); err != nil {
@@ -262,9 +268,10 @@ func (s *Service) createSession(
 		}
 
 		credentials.ActiveOrganizationID = org.ID
+		credentials.AccountKind = user.AccountKind
 		if orgless {
-			credentials.AccessToken, err = s.accessTokens.GenerateOrglessWithEmailVerification(
-				userID, createdSession.ID, audience, platformRoles, user.EmailVerifiedAt != nil, now,
+			credentials.AccessToken, err = s.accessTokens.GenerateOrglessForAccount(
+				userID, createdSession.ID, audience, platformRoles, user.AccountKind, user.EmailVerifiedAt != nil, now,
 			)
 		} else {
 			credentials.AccessToken, err = s.accessTokens.GenerateWithEmailVerification(
@@ -674,15 +681,10 @@ func (s *Service) RefreshSession(ctx context.Context, refreshToken string, audie
 			return ErrInvalidRefreshToken
 		}
 		orgless := rt.OrganizationID == uuid.Nil
-		if orgless {
-			if s.organizations.Mode() != organization.OrgModeSingle {
+		if !orgless {
+			if err := s.store.LockOrganizationForKeyShare(ctx, rt.OrganizationID); err != nil {
 				return ErrInvalidRefreshToken
 			}
-			if _, _, err := s.organizations.DefaultOrganizationForUser(ctx, session.UserID); !errors.Is(err, store.ErrOrganizationNotFound) {
-				return ErrInvalidRefreshToken
-			}
-		} else if err := s.store.LockOrganizationForKeyShare(ctx, rt.OrganizationID); err != nil {
-			return ErrInvalidRefreshToken
 		}
 
 		rt, err = s.store.GetRefreshTokenByHashForUpdate(ctx, hashed)
@@ -707,6 +709,18 @@ func (s *Service) RefreshSession(ctx context.Context, refreshToken string, audie
 		user, err := s.ensureUserAllowed(ctx, session.UserID)
 		if err != nil {
 			return err
+		}
+		if user.AccountKind == domain.AccountKindStaff {
+			if !orgless || session.ActiveOrganizationID != uuid.Nil {
+				return ErrInvalidRefreshToken
+			}
+		} else if orgless {
+			if s.organizations.Mode() != organization.OrgModeSingle {
+				return ErrInvalidRefreshToken
+			}
+			if _, _, err := s.organizations.DefaultOrganizationForUser(ctx, session.UserID); !errors.Is(err, store.ErrOrganizationNotFound) {
+				return ErrInvalidRefreshToken
+			}
 		}
 		var membership domain.OrganizationMembership
 		if !orgless {
@@ -779,8 +793,8 @@ func (s *Service) RefreshSession(ctx context.Context, refreshToken string, audie
 		}
 
 		if orgless {
-			newAccessToken, err = s.accessTokens.GenerateOrglessWithEmailVerification(
-				session.UserID, rt.SessionID, audience, platformRoles, user.EmailVerifiedAt != nil, now,
+			newAccessToken, err = s.accessTokens.GenerateOrglessForAccount(
+				session.UserID, rt.SessionID, audience, platformRoles, user.AccountKind, user.EmailVerifiedAt != nil, now,
 			)
 		} else {
 			newAccessToken, err = s.accessTokens.GenerateWithEmailVerification(
@@ -1038,6 +1052,7 @@ func (s *Service) identityFromClaims(claims *token.AccessClaims) (*AccessIdentit
 		OrganizationRole: domain.OrganizationRole(claims.OrgRole),
 		Roles:            rs,
 		EmailVerified:    claims.EmailVerified,
+		AccountKind:      claims.AccountKind,
 	}, nil
 }
 
@@ -1071,6 +1086,9 @@ func (s *Service) ensureUserAllowed(ctx context.Context, userID uuid.UUID) (doma
 		return domain.User{}, err
 	}
 
+	if !user.AccountKind.Valid() {
+		return domain.User{}, ErrForbidden
+	}
 	allowed, err := s.accessPolicy.IsEmailAllowed(ctx, user.Email)
 	if err != nil {
 		return domain.User{}, err
@@ -1093,7 +1111,7 @@ var audienceAccess = map[token.Audience][]roles.Role{
 func canAccessAudience(rs roles.Roles, audience token.Audience) bool {
 	allowed, ok := audienceAccess[audience]
 	if !ok {
-		return true
+		return audience == token.AudienceApp
 	}
 	return rs.HasAny(allowed...)
 }
