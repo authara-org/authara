@@ -90,6 +90,16 @@ func managementReturn(r *http.Request) bool {
 	return ok
 }
 
+func requireManagementReturn(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !managementReturn(r) {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func managementRecovery(r *http.Request) bool {
 	target, _ := httpctx.ReturnTo(r.Context())
 	_, management := redirect.ManagementRecoveryAudience(target)
@@ -254,8 +264,8 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 				r.Get("/reauthenticate", uih.ReauthenticatePage)
 				r.Get("/reauthenticate/complete", uih.ReauthenticationCompletePage)
 				r.With(mw.RequireCSRF).Post("/reauthenticate/password", uih.ReauthenticatePasswordPost)
-				r.With(mw.RequireCSRF).Post("/reauthenticate/microsoft", contracth.ReauthenticateWithMicrosoft)
-				r.With(mw.RequireCSRF).Post("/reauthenticate/apple", contracth.ReauthenticateWithApple)
+				r.With(requireManagementReturn, httpmiddleware.LimitRequestBody(1<<20), mw.RequireCSRF).Post("/reauthenticate/microsoft", contracth.ReauthenticateWithMicrosoft)
+				r.With(requireManagementReturn, httpmiddleware.LimitRequestBody(1<<20), mw.RequireCSRF).Post("/reauthenticate/apple", contracth.ReauthenticateWithApple)
 				r.With(mw.RequireCSRF).Post("/reauthenticate/passkeys/options", uih.ReauthenticatePasskeyOptionsPost)
 				r.With(mw.RequireCSRF).Post("/reauthenticate/passkeys/finish", uih.ReauthenticatePasskeyFinishPost)
 			})
