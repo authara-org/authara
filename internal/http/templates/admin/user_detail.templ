@@ -3,6 +3,7 @@ package admin
 import (
 	"fmt"
 	adminsvc "github.com/authara-org/authara/internal/admin"
+	"github.com/authara-org/authara/internal/domain"
 	"github.com/authara-org/authara/internal/http/templates/components/button"
 	"github.com/authara-org/authara/internal/http/templates/components/modal"
 	"github.com/google/uuid"
@@ -31,6 +32,7 @@ templ UserDetail(detail adminsvc.UserDetail, features FeatureFlags) {
 						{"User ID", detail.User.ID.String()},
 						{"Username", detail.User.Username},
 						{"Email", detail.User.Email},
+						{"Account kind", string(detail.User.AccountKind)},
 						{"Created", formatTime(detail.User.CreatedAt)},
 						{"Updated", formatTime(detail.User.UpdatedAt)},
 						{"Disabled at", formatTimePtr(detail.User.DisabledAt)},
@@ -39,6 +41,9 @@ templ UserDetail(detail adminsvc.UserDetail, features FeatureFlags) {
 				</div>
 				<div class="border border-grey-200 dark:border-grey-800 rounded-lg bg-white dark:bg-grey-900 p-4 space-y-3">
 					<h3 class="font-semibold">Admin Actions</h3>
+					if detail.User.AccountKind == domain.AccountKindStaff {
+						<p class="text-sm">Disabling this account removes Authara access. Application owners remove their assignments separately.</p>
+					}
 					<div class="space-y-2">
 						if detail.User.Disabled() {
 							if detail.Actions.Enable.Allowed {

@@ -18,7 +18,7 @@ templ VerifyChallenge(challengeID string, action string, header string) {
 			@VerifyChallengeForm(challengeID, action, false)
 			<div class="text-center mt-6">
 				<form
-					hx-post="/auth/resend-challenge"
+					hx-post={ redirect.WithReturnTo("/auth/resend-challenge", httpctx.ReturnToOrDefault(ctx)) }
 					hx-swap="none"
 				>
 					<p class="text-grey-800 dark:text-grey-200">

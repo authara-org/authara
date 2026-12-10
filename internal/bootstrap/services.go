@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"strings"
@@ -145,18 +146,30 @@ func NewServices(app *App) (Services, error) {
 		logging.ModeField(logging.ModeEnabled),
 	)
 
+	setupKey := app.Config.Startup().Authentication.SetupKey
+	if setupKey != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		err := app.Store.EnableInstallationClaim(ctx)
+		cancel()
+		if err != nil {
+			return Services{}, fmt.Errorf("enable installation setup: %w", err)
+		}
+	}
 	authService := auth.New(auth.Config{
-		Store:                  app.Store,
-		Tx:                     txManager,
-		OAuthProviders:         oauthProviders,
-		WebhookPublisher:       webhookPublisher,
-		Logger:                 app.Logger,
-		AccessPolicy:           accessPolicy,
-		Organizations:          organizationService,
-		AccessTokenRevocations: accessTokenRevocations,
-		PasswordMinimumLength:  app.Config.Authentication.PasswordMinimumLength,
-		SecurityEvents:         securityEventService,
-		AppleCredentials:       appleCredentials,
+		StaffInvitationOrigin:       app.Config.Values.PublicURL,
+		StaffInvitationEmailEnabled: app.Config.Startup().Email.IsDeliverable(),
+		SetupKey:                    setupKey,
+		Store:                       app.Store,
+		Tx:                          txManager,
+		OAuthProviders:              oauthProviders,
+		WebhookPublisher:            webhookPublisher,
+		Logger:                      app.Logger,
+		AccessPolicy:                accessPolicy,
+		Organizations:               organizationService,
+		AccessTokenRevocations:      accessTokenRevocations,
+		PasswordMinimumLength:       app.Config.Authentication.PasswordMinimumLength,
+		SecurityEvents:              securityEventService,
+		AppleCredentials:            appleCredentials,
 	})
 
 	sessionService := session.New(session.SessionConfig{

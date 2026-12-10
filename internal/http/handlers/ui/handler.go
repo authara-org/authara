@@ -32,17 +32,18 @@ type AppleCredentialStore interface {
 }
 
 type UIHandler struct {
-	Admin          *admin.Service
-	Auth           *auth.Service
-	Passkeys       *passkey.Service
-	Session        *session.Service
-	Organizations  *organization.Service
-	Challenge      *challenge.Service
-	Features       features.Features
-	Verification   *challenge.VerificationCodeService
-	EmailTemplates *email.TemplateService
-	Config         *config.Service
-	UserUIEnabled  func() bool
+	Admin           *admin.Service
+	Auth            *auth.Service
+	Passkeys        *passkey.Service
+	Session         *session.Service
+	Organizations   *organization.Service
+	Challenge       *challenge.Service
+	Features        features.Features
+	Verification    *challenge.VerificationCodeService
+	EmailTemplates  *email.TemplateService
+	Config          *config.Service
+	UserUIEnabled   func() bool
+	StaffSignInPath string
 
 	Limiter          ratelimiter.AuthLimiter
 	Logger           *logging.Logger

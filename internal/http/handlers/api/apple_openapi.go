@@ -105,7 +105,8 @@ func (h *APIHandler) contractAppleLogin(
 	header http.Header,
 ) contract.LoginWithAppleResponseObject {
 	user, err := h.Auth.LoginWithApple(ctx, auth.LoginInput{
-		Provider: domain.ProviderApple, Email: result.Identity.Email,
+		ExistingAccountOnly: audience != token.AudienceApp,
+		Provider:            domain.ProviderApple, Email: result.Identity.Email,
 		OAuthID: result.Identity.OAuthID, ProviderEmailVerified: result.Identity.EmailVerified,
 		InvitationToken: invitationToken,
 	}, result.RefreshToken)
@@ -153,7 +154,7 @@ func (h *APIHandler) contractAppleLogin(
 		return appleLoginErrorWithHeaders(response.CodeInternalError, "Session error.", header)
 	}
 	copyHeaders(header, sessionHeader(h, r, credentials.AccessToken, credentials.RefreshToken))
-	state := h.organizationSessionState(credentials.ActiveOrganizationID)
+	state := h.organizationSessionState(credentials.AccountKind, credentials.ActiveOrganizationID)
 	body := toContractAuthSession(user, credentials.AccessToken, credentials.RefreshToken, state)
 	if !tokenSessionRequested(r) {
 		body = toContractCookieAuthSession(user, state)

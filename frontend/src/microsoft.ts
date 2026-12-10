@@ -1,6 +1,6 @@
 import type { AuthenticationResult } from "@azure/msal-browser";
 
-import { showRedirecting } from "./ui";
+import { hostedSignInAudience, showRedirecting } from "./ui";
 import {
   notifyRecentAuthenticationComplete,
   requestRecentAuthentication,
@@ -121,7 +121,8 @@ async function submit(
 
   const flow = button.dataset.microsoftFlow || "login";
   const destination = button.dataset.returnTo || "/";
-  let endpoint = "/auth/api/v1/oauth/microsoft?audience=app";
+  const audience = hostedSignInAudience(destination);
+  let endpoint = `/auth/api/v1/oauth/microsoft?audience=${audience}`;
   const body: Record<string, string> = {
     credential: result.idToken,
     nonce: configuration.nonce,
@@ -135,7 +136,10 @@ async function submit(
     const linkID = button.dataset.linkId || "";
     endpoint = `/auth/api/v1/provider-links/recovery/${encodeURIComponent(linkID)}/microsoft?audience=app`;
   } else if (flow === "reauthenticate") {
-    endpoint = "/auth/api/v1/reauthenticate/microsoft";
+    endpoint =
+      audience === "app"
+        ? "/auth/api/v1/reauthenticate/microsoft"
+        : `/auth/reauthenticate/microsoft?return_to=${encodeURIComponent(destination)}`;
     body.authentication_challenge_id =
       button.dataset.authenticationChallengeId || "";
   }

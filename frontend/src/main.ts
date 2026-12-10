@@ -37,7 +37,21 @@ function initEmailTemplateEditors(root: ParentNode) {
   );
 }
 
+function previewStaffInvitation() {
+  const form = document.querySelector<HTMLFormElement>(
+    "form[data-staff-invitation-preview]",
+  );
+  const input = form?.querySelector<HTMLInputElement>("input[name=proof]");
+  const proof = window.location.hash.slice(1);
+  if (!form || !input || !/^[A-Za-z0-9_-]{43}$/.test(proof)) return;
+
+  window.history.replaceState(null, "", window.location.pathname);
+  input.value = proof;
+  form.requestSubmit();
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  previewStaffInvitation();
   initVerificationCodeForm(document);
   initPasskeys(document);
   initEmailTemplateEditors(document);

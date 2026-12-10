@@ -241,3 +241,16 @@ an organization immediately rotates the session back to an organization-bound
 token family. Apply migration 043 before deploying Core versions that issue
 orgless sessions. Rolling back removes any remaining orgless session families
 before restoring the previous non-null constraints.
+
+## Staff account kinds
+
+Schema version 44 records an account kind on each user. Existing accounts become
+standard accounts and keep their identifiers, credentials, and role assignments.
+The migration refuses a downgrade while an account is recorded as staff because
+the previous schema cannot enforce the staff membership boundary.
+
+Schema versions 45 and 46 add the durable installation seal and staff
+invitations. Use the paired migrations image for a fresh database so the
+migration can establish setup eligibility before creating the Authara schema.
+A database upgraded from an earlier release starts with setup sealed. See
+[Instance setup and staff accounts](instance-setup.md).

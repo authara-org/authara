@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"strings"
 	"time"
@@ -23,17 +24,20 @@ import (
 )
 
 type Config struct {
-	Store                  *store.Store
-	Tx                     *tx.Manager
-	WebhookPublisher       webhook.Publisher
-	Logger                 *logging.Logger
-	AccessPolicy           accesspolicy.EmailAccessPolicy
-	OAuthProviders         oauth.OAuthProviders
-	Organizations          *organization.Service
-	AccessTokenRevocations *token.AccessTokenRevocations
-	PasswordMinimumLength  int
-	SecurityEvents         securityevent.Recorder
-	AppleCredentials       AppleCredentialLifecycle
+	StaffInvitationOrigin       string
+	StaffInvitationEmailEnabled bool
+	SetupKey                    string
+	Store                       *store.Store
+	Tx                          *tx.Manager
+	WebhookPublisher            webhook.Publisher
+	Logger                      *logging.Logger
+	AccessPolicy                accesspolicy.EmailAccessPolicy
+	OAuthProviders              oauth.OAuthProviders
+	Organizations               *organization.Service
+	AccessTokenRevocations      *token.AccessTokenRevocations
+	PasswordMinimumLength       int
+	SecurityEvents              securityevent.Recorder
+	AppleCredentials            AppleCredentialLifecycle
 }
 
 type AppleCredentialLifecycle interface {
@@ -42,17 +46,21 @@ type AppleCredentialLifecycle interface {
 }
 
 type Service struct {
-	store                  *store.Store
-	tx                     *tx.Manager
-	webhookPublisher       webhook.Publisher
-	logger                 *logging.Logger
-	accessPolicy           accesspolicy.EmailAccessPolicy
-	oauthProviders         oauth.OAuthProviders
-	organizations          *organization.Service
-	accessTokenRevocations *token.AccessTokenRevocations
-	passwordMinimumLength  int
-	securityEvents         securityevent.Recorder
-	appleCredentials       AppleCredentialLifecycle
+	staffInvitationOrigin       string
+	staffInvitationEmailEnabled bool
+	setupConfigured             bool
+	setupKeyHash                [sha256.Size]byte
+	store                       *store.Store
+	tx                          *tx.Manager
+	webhookPublisher            webhook.Publisher
+	logger                      *logging.Logger
+	accessPolicy                accesspolicy.EmailAccessPolicy
+	oauthProviders              oauth.OAuthProviders
+	organizations               *organization.Service
+	accessTokenRevocations      *token.AccessTokenRevocations
+	passwordMinimumLength       int
+	securityEvents              securityevent.Recorder
+	appleCredentials            AppleCredentialLifecycle
 }
 
 type emailAllowPolicy interface {
@@ -74,17 +82,21 @@ func New(cfg Config) *Service {
 	}
 
 	return &Service{
-		store:                  cfg.Store,
-		tx:                     cfg.Tx,
-		webhookPublisher:       pub,
-		logger:                 cfg.Logger,
-		accessPolicy:           access,
-		oauthProviders:         cfg.OAuthProviders,
-		organizations:          cfg.Organizations,
-		accessTokenRevocations: cfg.AccessTokenRevocations,
-		passwordMinimumLength:  cfg.PasswordMinimumLength,
-		securityEvents:         securityEvents,
-		appleCredentials:       cfg.AppleCredentials,
+		staffInvitationOrigin:       cfg.StaffInvitationOrigin,
+		staffInvitationEmailEnabled: cfg.StaffInvitationEmailEnabled,
+		setupConfigured:             cfg.SetupKey != "",
+		setupKeyHash:                sha256.Sum256([]byte(cfg.SetupKey)),
+		store:                       cfg.Store,
+		tx:                          cfg.Tx,
+		webhookPublisher:            pub,
+		logger:                      cfg.Logger,
+		accessPolicy:                access,
+		oauthProviders:              cfg.OAuthProviders,
+		organizations:               cfg.Organizations,
+		accessTokenRevocations:      cfg.AccessTokenRevocations,
+		passwordMinimumLength:       cfg.PasswordMinimumLength,
+		securityEvents:              securityEvents,
+		appleCredentials:            cfg.AppleCredentials,
 	}
 }
 
@@ -676,7 +688,10 @@ func (s *Service) loginWithExternalIdentity(ctx context.Context, in LoginInput) 
 			return err
 		}
 
-		// provider does not exist
+		// Management sign-in can only use a provider already linked to an account.
+		if in.ExistingAccountOnly {
+			return ErrInvalidCredentials
+		}
 		emailExists, err := s.store.UserExistsByEmail(txCtx, in.Email)
 		if err != nil {
 			return err
@@ -804,6 +819,10 @@ func (s *Service) StartAccountRecoveryProviderLink(
 		user, err := s.store.GetUserByEmail(txCtx, in.Email)
 		if err != nil {
 			return err
+		}
+
+		if user.AccountKind != domain.AccountKindStandard {
+			return ErrPendingProviderLinkInvalid
 		}
 
 		providerUserID := in.ProviderUserID
@@ -974,7 +993,7 @@ func (s *Service) CompleteAccountRecoveryProviderLinkWithPassword(
 		if err != nil {
 			return err
 		}
-		if user.Email != *link.ProviderEmail {
+		if user.AccountKind != domain.AccountKindStandard || user.Email != *link.ProviderEmail {
 			return ErrPendingProviderLinkInvalid
 		}
 
@@ -1074,7 +1093,7 @@ func (s *Service) CompleteAccountRecoveryProviderLinkWithProviderProof(
 		if err != nil {
 			return err
 		}
-		if user.Email != *link.ProviderEmail {
+		if user.AccountKind != domain.AccountKindStandard || user.Email != *link.ProviderEmail {
 			return ErrPendingProviderLinkInvalid
 		}
 

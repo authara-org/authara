@@ -21,6 +21,7 @@ var (
 	ErrUnknownTemplateVariable    = errors.New("unknown email template variable")
 	ErrMissingTemplatePlaceholder = errors.New("required email template placeholder is missing")
 	ErrInvalidTemplateSubject     = errors.New("email template subject contains a line break")
+	ErrFixedTemplate              = errors.New("email template content is fixed")
 	ErrMissingTemplateUpdater     = errors.New("email template updater is missing")
 
 	templateVariablePattern = regexp.MustCompile(`\{\{\s*([a-z][a-z0-9_]*)\s*\}\}`)
@@ -87,6 +88,12 @@ func (s *TemplateService) Get(ctx context.Context, key domain.EmailTemplate) (Ef
 		return EffectiveTemplate{}, err
 	}
 
+	// Staff invitation templates render a bearer proof and keep its linked
+	// destination controlled by the installation origin.
+	if definition.Fixed {
+		return EffectiveTemplate{Definition: definition, Source: TemplateSourceBuiltIn}, nil
+	}
+
 	override, err := s.store.GetEmailTemplateOverride(ctx, key)
 	if errors.Is(err, store.ErrEmailTemplateOverrideNotFound) {
 		return EffectiveTemplate{Definition: definition, Source: TemplateSourceBuiltIn}, nil
@@ -120,6 +127,9 @@ func (s *TemplateService) List(ctx context.Context) ([]EffectiveTemplate, error)
 		definition, err := LookupTemplate(override.Template)
 		if err != nil {
 			return nil, fmt.Errorf("validate stored email template override: %w", err)
+		}
+		if definition.Fixed {
+			continue
 		}
 		if err := validateTemplateOverride(definition, override); err != nil {
 			return nil, fmt.Errorf("validate stored email template override %q: %w", override.Template, err)
@@ -173,6 +183,9 @@ func (s *TemplateService) SaveOverride(ctx context.Context, in SaveTemplateOverr
 	definition, err := LookupTemplate(in.Template)
 	if err != nil {
 		return EffectiveTemplate{}, err
+	}
+	if definition.Fixed {
+		return EffectiveTemplate{}, ErrFixedTemplate
 	}
 	if in.UpdatedByUserID == uuid.Nil {
 		return EffectiveTemplate{}, ErrMissingTemplateUpdater

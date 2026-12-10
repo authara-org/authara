@@ -1,6 +1,7 @@
 package email
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
@@ -115,5 +116,17 @@ func TestTemplateCatalogReturnsIndependentMetadata(t *testing.T) {
 	}
 	if reflect.DeepEqual(first[0].SampleData, second[0].SampleData) {
 		t.Fatal("sample data shares mutable catalog state")
+	}
+}
+
+func TestStaffInvitationTemplateKeepsProofLinkFixed(t *testing.T) {
+	service := NewTemplateService(nil)
+	ctx := context.Background()
+	effective, err := service.Get(ctx, domain.EmailTemplateStaffInvitation)
+	if err != nil || effective.Source != TemplateSourceBuiltIn || !effective.Definition.Fixed {
+		t.Fatalf("staff invitation template was not fixed: %v", err)
+	}
+	if _, err := service.SaveOverride(ctx, SaveTemplateOverrideInput{Template: domain.EmailTemplateStaffInvitation}); !errors.Is(err, ErrFixedTemplate) {
+		t.Fatalf("staff invitation template override returned %v", err)
 	}
 }

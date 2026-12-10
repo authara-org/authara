@@ -49,6 +49,7 @@ func RequireAPIAccessAuth(sessionSvc *session.Service, audience token.Audience, 
 			}
 
 			ctx = httpctx.WithUserID(ctx, identity.UserID)
+			ctx = httpctx.WithAccountKind(ctx, identity.AccountKind)
 			ctx = httpctx.WithRoles(ctx, identity.Roles)
 			ctx = httpctx.WithSessionID(ctx, identity.SessionID)
 			if identity.HasOrganization() {

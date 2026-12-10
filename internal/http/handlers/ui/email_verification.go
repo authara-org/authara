@@ -29,6 +29,10 @@ func (h *UIHandler) EmailVerificationPage(w http.ResponseWriter, r *http.Request
 		redirect.Redirect(w, r, "/auth/login", http.StatusSeeOther)
 		return
 	}
+	if !h.emailVerificationAudienceAllowed(transaction.Audience) {
+		http.NotFound(w, r)
+		return
+	}
 	targetEmail, challengeID := "", ""
 	if transaction.TargetEmail != nil {
 		targetEmail = *transaction.TargetEmail
@@ -43,6 +47,10 @@ func (h *UIHandler) EmailVerificationStartPost(w http.ResponseWriter, r *http.Re
 	transactionID, ok := session.ReadEmailVerificationTransaction(r)
 	if !ok {
 		redirect.Redirect(w, r, "/auth/login", http.StatusSeeOther)
+		return
+	}
+	if !h.emailVerificationHandoffAllowed(r, transactionID) {
+		http.NotFound(w, r)
 		return
 	}
 	if err := r.ParseForm(); err != nil {
@@ -77,6 +85,10 @@ func (h *UIHandler) EmailVerificationCompletePost(w http.ResponseWriter, r *http
 		redirect.Redirect(w, r, "/auth/login", http.StatusSeeOther)
 		return
 	}
+	if !h.emailVerificationHandoffAllowed(r, transactionID) {
+		http.NotFound(w, r)
+		return
+	}
 	if err := r.ParseForm(); err != nil {
 		h.renderInternalError(w, r)
 		return
@@ -104,4 +116,17 @@ func (h *UIHandler) EmailVerificationCompletePost(w http.ResponseWriter, r *http
 	session.SetRefreshToken(w, credentials.RefreshToken, int(cookiePolicy.RefreshTokenTTL.Seconds()))
 	session.ClearEmailVerificationTransaction(w)
 	redirect.Redirect(w, r, organizationSetupReturnTo(credentials, transaction.ReturnTo), http.StatusSeeOther)
+}
+
+func (h *UIHandler) emailVerificationHandoffAllowed(r *http.Request, id uuid.UUID) bool {
+	if h.UserUIEnabled == nil || h.UserUIEnabled() {
+		return true
+	}
+	transaction, _, err := h.Challenge.GetEmailVerificationTransaction(r.Context(), id, time.Now().UTC())
+	return err == nil && h.emailVerificationAudienceAllowed(transaction.Audience)
+}
+
+func (h *UIHandler) emailVerificationAudienceAllowed(audience string) bool {
+	return h.UserUIEnabled == nil || h.UserUIEnabled() ||
+		audience == string(token.AudienceAdmin) || audience == string(token.AudienceOperator)
 }

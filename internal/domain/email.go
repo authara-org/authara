@@ -18,6 +18,7 @@ const (
 type EmailTemplate string
 
 const (
+	EmailTemplateStaffInvitation                  EmailTemplate = "staff_invitation"
 	EmailTemplateSignupCode                       EmailTemplate = "signup_code"
 	EmailTemplatePasswordResetCode                EmailTemplate = "password_reset_code"
 	EmailTemplateEmailChangeCode                  EmailTemplate = "email_change_code"
@@ -50,6 +51,7 @@ func SupportedEmailTemplates() []EmailTemplate {
 		EmailTemplateSignupCode,
 		EmailTemplatePasswordResetCode,
 		EmailTemplateEmailChangeCode,
+		EmailTemplateStaffInvitation,
 		EmailTemplateOrganizationInvite,
 		EmailTemplateOrganizationInviteLinkOnly,
 		EmailTemplateOrganizationInviteCodeOnly,

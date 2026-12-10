@@ -39,6 +39,13 @@ func (h *UIHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	flow := r.FormValue("flow")
 	linkID := r.FormValue("link_id")
 
+	_, management := redirect.ManagementAudience(httpctx.ReturnToOrDefault(ctx))
+	if h.UserUIEnabled != nil && !h.UserUIEnabled() &&
+		(!management || (flow != "" && flow != string(viewmodel.AuthProviderFlowLogin) && flow != string(viewmodel.AuthProviderFlowReauthenticate))) {
+		http.NotFound(w, r)
+		return
+	}
+
 	legacyProvided := idToken != "" || nonce != ""
 	codeProvided := authorizationCode != "" || redirectURI != ""
 	if legacyProvided == codeProvided || (legacyProvided && (idToken == "" || nonce == "")) || (codeProvided && (authorizationCode == "" || redirectURI == "")) {
@@ -160,6 +167,7 @@ func (h *UIHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	input := auth.LoginInput{
+		ExistingAccountOnly:   management,
 		Provider:              domain.ProviderGoogle,
 		Email:                 identity.Email,
 		OAuthID:               identity.OAuthID,

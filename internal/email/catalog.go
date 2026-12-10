@@ -42,6 +42,7 @@ type TemplateData map[string]string
 // TemplateDefinition describes one Core-owned transactional email and its
 // fixed operator-editable contract.
 type TemplateDefinition struct {
+	Fixed       bool
 	Key         domain.EmailTemplate
 	DisplayName string
 	Description string
@@ -106,6 +107,21 @@ var templateCatalog = []TemplateDefinition{
 		},
 		SampleData: TemplateData{
 			TemplateVariableCode: "123456",
+		},
+	},
+	{
+		Key:                    domain.EmailTemplateStaffInvitation,
+		Fixed:                  true,
+		DisplayName:            "Staff invitation",
+		Description:            "Sent to the exact mailbox invited to enroll as staff.",
+		DefaultSubjectTemplate: "Set up your Authara staff account",
+		DefaultTextTemplate:    "Open {{invite_url}} to set up your staff account. This link expires at {{expires_at}}.",
+		DefaultHTMLTemplate:    `<p><a href="{{invite_url}}">Set up your staff account</a></p><p>This link expires at {{expires_at}}.</p>`,
+		AvailableVariables:     []string{TemplateVariableInviteURL, TemplateVariableExpiresAt},
+		RequiredBodyVariables:  []string{TemplateVariableInviteURL},
+		SampleData: TemplateData{
+			TemplateVariableInviteURL: "https://authara.example/auth/staff/accept#example",
+			TemplateVariableExpiresAt: "2026-06-24T12:00:00Z",
 		},
 	},
 	{

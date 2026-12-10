@@ -357,6 +357,11 @@ func (h *UIHandler) OperatorEmailTemplateSavePost(w http.ResponseWriter, r *http
 		ExpectedRevision: form.Revision,
 		UpdatedByUserID:  userID,
 	})
+	if errors.Is(err, email.ErrFixedTemplate) {
+		h.renderRequestError(w, r, http.StatusForbidden, "This email template has fixed content.")
+		return
+	}
+
 	if err == nil {
 		if httpctx.IsHTMX(r.Context()) {
 			if saved.Override == nil {

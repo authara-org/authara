@@ -1,4 +1,4 @@
-import { showRedirecting } from "./ui";
+import { hostedSignInAudience, showRedirecting } from "./ui";
 import {
   notifyRecentAuthenticationComplete,
   requestRecentAuthentication,
@@ -175,7 +175,8 @@ async function submitAuthorization(
   }
   const flow = button.dataset.appleFlow || "login";
   const destination = returnTo(button);
-  let endpoint = "/auth/api/v1/oauth/apple?audience=app";
+  const audience = hostedSignInAudience(destination);
+  let endpoint = `/auth/api/v1/oauth/apple?audience=${audience}`;
   let body: Record<string, string> = {
     code: authorization.code,
     state: authorization.state,
@@ -191,7 +192,10 @@ async function submitAuthorization(
       link_id: button.dataset.linkId || "",
     };
   } else if (flow === "reauthenticate") {
-    endpoint = "/auth/api/v1/reauthenticate/apple";
+    endpoint =
+      audience === "app"
+        ? "/auth/api/v1/reauthenticate/apple"
+        : `/auth/reauthenticate/apple?return_to=${encodeURIComponent(destination)}`;
     body = {
       ...body,
       authentication_challenge_id:

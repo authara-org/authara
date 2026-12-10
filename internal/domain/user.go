@@ -6,10 +6,22 @@ import (
 	"github.com/google/uuid"
 )
 
+type AccountKind string
+
+const (
+	AccountKindStandard AccountKind = "standard"
+	AccountKindStaff    AccountKind = "staff"
+)
+
+func (k AccountKind) Valid() bool {
+	return k == AccountKindStandard || k == AccountKindStaff
+}
+
 type User struct {
-	ID        uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	AccountKind AccountKind
+	ID          uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 
 	DisabledAt *time.Time
 

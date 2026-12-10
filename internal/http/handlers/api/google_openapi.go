@@ -80,6 +80,7 @@ func (h *APIHandler) contractGoogleLogin(
 	header http.Header,
 ) contract.LoginWithGoogleResponseObject {
 	user, err := h.Auth.Login(ctx, auth.LoginInput{
+		ExistingAccountOnly:   audience != token.AudienceApp,
 		Provider:              domain.ProviderGoogle,
 		Email:                 identity.Email,
 		OAuthID:               identity.OAuthID,
@@ -109,7 +110,7 @@ func (h *APIHandler) contractGoogleLogin(
 		return googleLoginErrorWithHeaders(response.CodeInternalError, "Session error.", header)
 	}
 	copyHeaders(header, sessionHeader(h, r, credentials.AccessToken, credentials.RefreshToken))
-	state := h.organizationSessionState(credentials.ActiveOrganizationID)
+	state := h.organizationSessionState(credentials.AccountKind, credentials.ActiveOrganizationID)
 	body := toContractAuthSession(user, credentials.AccessToken, credentials.RefreshToken, state)
 	if !tokenSessionRequested(r) {
 		body = toContractCookieAuthSession(user, state)

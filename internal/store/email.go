@@ -206,6 +206,7 @@ func (s *Store) MarkEmailJobSent(ctx context.Context, jobID uuid.UUID, processin
 		UPDATE email_jobs
 		SET status = $1,
 		    sent_at = $2,
+		    template_data = CASE WHEN template = 'staff_invitation' THEN NULL ELSE template_data END,
 		    processing_started_at = NULL,
 		    last_error = NULL,
 		    terminal_reason = NULL,
@@ -247,6 +248,7 @@ func (s *Store) MarkEmailJobFailed(
 		    last_error = $2,
 		    processing_started_at = NULL,
 		    terminal_reason = $3,
+		    template_data = CASE WHEN template = 'staff_invitation' THEN NULL ELSE template_data END,
 		    failed_at = $4
 		WHERE id = $5
 		  AND status = $6
@@ -293,6 +295,11 @@ func (s *Store) ReapStaleEmailJobs(
 		SET status = CASE
 				WHEN job.attempt_count >= $3 OR job.delivery_deadline_at <= $4 THEN 'failed'
 				ELSE 'pending'
+			END,
+		    template_data = CASE
+				WHEN job.template = 'staff_invitation'
+				     AND (job.attempt_count >= $3 OR job.delivery_deadline_at <= $4) THEN NULL
+				ELSE job.template_data
 			END,
 		    next_attempt_at = CASE
 				WHEN job.attempt_count >= $3 OR job.delivery_deadline_at <= $4 THEN job.next_attempt_at

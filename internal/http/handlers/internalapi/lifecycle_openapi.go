@@ -92,6 +92,7 @@ func (h *Handler) GetInternalUser(ctx context.Context, request contract.GetInter
 		Id:              user.ID,
 		Email:           openapi_types.Email(user.Email),
 		EmailVerified:   user.EmailVerifiedAt != nil,
+		AccountKind:     contract.AccountKind(user.AccountKind),
 		EmailVerifiedAt: user.EmailVerifiedAt,
 		Username:        user.Username,
 		Disabled:        user.DisabledAt != nil,

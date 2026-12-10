@@ -103,6 +103,13 @@ templ EmailTemplateDeliveryToggle(key domain.EmailTemplate, enabled bool) {
 
 templ EmailTemplateEditor(model EmailTemplateEditorModel) {
 	@EditorShell() {
+		if model.Definition.Fixed {
+			<div class="space-y-4 p-6">
+				<a class="underline" href="/auth/operator/emails">Email templates</a>
+				<h2 class="text-xl font-semibold">{ model.Definition.DisplayName }</h2>
+				<p>Authara uses a fixed message for staff invitation links. Delivery can be controlled from the templates list.</p>
+			</div>
+		} else {
 		<div id="email-template-workspace" class="flex h-full min-h-0 flex-col" data-email-template-workspace x-data="{ mode: 'html', dirty: false }" @input="dirty = true" @email-template-persisted.window="dirty = false" @email-template-diagnostic.window="if ($event.detail.part === 'text' || $event.detail.part === 'html') mode = $event.detail.part">
 			<header class="flex min-h-16 shrink-0 flex-wrap items-center gap-3 border-b border-grey-200 bg-white px-4 py-2 dark:border-grey-800 dark:bg-grey-900">
 				<a class="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-grey-600 hover:bg-grey-100 hover:text-grey-900 dark:text-grey-300 dark:hover:bg-grey-800 dark:hover:text-white" href="/auth/operator/emails" @click="if (dirty && !window.confirm('Discard unsaved changes?')) $event.preventDefault()">
@@ -161,6 +168,7 @@ templ EmailTemplateEditor(model EmailTemplateEditorModel) {
 				@emailTemplatePreview(model, false)
 			</div>
 		</div>
+		}
 	}
 }
 

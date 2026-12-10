@@ -30,6 +30,7 @@ func (s *Service) userSummary(ctx context.Context, user domain.User) (UserSummar
 		DisabledAt:         user.DisabledAt,
 		Username:           user.Username,
 		Email:              user.Email,
+		AccountKind:        user.AccountKind,
 		Roles:              roleNames,
 		AuthProviderCount:  len(providers),
 		ActiveSessionCount: activeSessions,

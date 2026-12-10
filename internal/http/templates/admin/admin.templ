@@ -13,6 +13,7 @@ templ AdminShell(active string, features FeatureFlags) {
 		tabs := []workspace.Tab{
 			{Href: "/auth/admin", Label: "Dashboard", Active: active == "dashboard"},
 			{Href: "/auth/admin/users", Label: "Users", Active: active == "users"},
+			{Href: "/auth/admin/staff", Label: "Staff", Active: active == "staff"},
 		}
 		if features.AllowlistEnabled {
 			tabs = append(tabs, workspace.Tab{Href: "/auth/admin/allowlist", Label: "Allowlist", Active: active == "allowlist"})

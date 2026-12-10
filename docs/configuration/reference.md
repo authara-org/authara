@@ -130,6 +130,16 @@ remove it to restore operator control) and restart Core. When the variable is
 absent, an operator can restore the UI immediately by setting this runtime
 value to `true`.
 
+### Instance setup and staff sign-in
+
+`AUTHARA_SETUP_KEY` is a private startup setting for claiming a fresh instance.
+Generate 32 random bytes as unpadded base64url, provide the same value to all
+replicas, and remove it after the claim. An upgraded instance stays sealed.
+
+`AUTHARA_STAFF_SIGN_IN_RETURN_TO` is an optional startup-only same-origin
+application path shown after staff enrollment. See the [instance setup
+guide](../operations/instance-setup.md).
+
 ### Custom error pages
 
 The following optional variables map Authara's full-page browser errors to

@@ -36,6 +36,17 @@ templ Login(oauthProviders []oauth.OAuthProvider, usernameLoginEnabled bool, app
 	}
 }
 
+templ ManagementLogin(oauthProviders []oauth.OAuthProvider, usernameLoginEnabled bool, appName string) {
+	@templates.PartialRender() {
+		@AuthLayout() {
+			@CardHeader()
+			@HeaderSection("Sign in to "+appName, "Use your Authara management credentials.")
+			@LoginForm(usernameLoginEnabled)
+			@OAuthProviders("Sign in", oauthProviders, "")
+		}
+	}
+}
+
 templ LoginForm(usernameLoginEnabled bool) {
 	{{
 		label := "Email"
@@ -53,6 +64,8 @@ templ LoginForm(usernameLoginEnabled bool) {
 		data-passkey-conditional-login="true"
 		data-return-to={ httpctx.ReturnToOrDefault(ctx) }
 		autocomplete="on"
+		method="post"
+		action={ templ.SafeURL(redirect.WithReturnTo("/auth/login", httpctx.ReturnToOrDefault(ctx))) }
 		hx-post={ redirect.WithReturnTo("/auth/login", httpctx.ReturnToOrDefault(ctx)) }
 		hx-target="this"
 		hx-swap="outerHTML"
@@ -111,6 +124,7 @@ templ LoginForm(usernameLoginEnabled bool) {
 				<span class="text-blue-800 dark:text-blue-400 text-sm">Remember me</span>
 			</label>
 			<a
+				href={ templ.SafeURL(redirect.WithReturnTo("/auth/password-reset", redirect.WithReturnTo("/auth/login", httpctx.ReturnToOrDefault(ctx)))) }
 				hx-get={ redirect.WithReturnTo("/auth/password-reset", redirect.WithReturnTo("/auth/login", httpctx.ReturnToOrDefault(ctx))) }
 				hx-target="#body"
 				hx-swap="innerHTML"

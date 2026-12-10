@@ -3723,15 +3723,19 @@ components:
       properties:
         status:
           type: string
-          enum: [active, organization_required]
+          enum: [active, organization_required, not_applicable]
         can_accept_invitation:
           type: boolean
         can_create_organization:
           type: boolean
+    AccountKind:
+      type: string
+      enum: [standard, staff]
+      description: Server-owned account designation. Staff accounts have no customer organization.
     AuthUser:
       type: object
       additionalProperties: false
-      required: [id, email, email_verified, username, disabled, created_at]
+      required: [id, email, email_verified, username, disabled, created_at, account_kind]
       properties:
         id:
           type: string
@@ -3739,6 +3743,8 @@ components:
         email:
           type: string
           format: email
+        account_kind:
+          $ref: "#/components/schemas/AccountKind"
         email_verified:
           type: boolean
         email_verified_at:
@@ -3835,7 +3841,7 @@ components:
     CurrentUser:
       type: object
       additionalProperties: false
-      required: [id, email, email_verified, username, disabled, created_at, roles, organization]
+      required: [id, email, email_verified, username, disabled, created_at, account_kind, roles]
       properties:
         id:
           type: string
@@ -3843,6 +3849,8 @@ components:
         email:
           type: string
           format: email
+        account_kind:
+          $ref: "#/components/schemas/AccountKind"
         email_verified:
           type: boolean
         email_verified_at:

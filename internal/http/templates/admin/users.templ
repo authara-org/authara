@@ -53,6 +53,7 @@ templ UserSearchResult(result *adminsvc.UserSummary) {
 						<tr>
 							<th class="px-3 py-2">Email</th>
 							<th class="px-3 py-2">Username</th>
+							<th class="px-3 py-2">Account kind</th>
 							<th class="px-3 py-2">Status</th>
 							<th class="px-3 py-2">Roles</th>
 							<th class="px-3 py-2">Providers</th>
@@ -64,6 +65,7 @@ templ UserSearchResult(result *adminsvc.UserSummary) {
 						<tr class="border-t border-grey-200 dark:border-grey-800">
 							<td class="px-3 py-3 whitespace-nowrap">{ result.Email }</td>
 							<td class="px-3 py-3 whitespace-nowrap">{ result.Username }</td>
+							<td class="px-3 py-3">{ string(result.AccountKind) }</td>
 							<td class="px-3 py-3">@userStatusBadge(*result)</td>
 							<td class="px-3 py-3">{ joinStrings(result.Roles) }</td>
 							<td class="px-3 py-3">{ fmt.Sprint(result.AuthProviderCount) }</td>

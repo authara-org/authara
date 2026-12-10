@@ -13,6 +13,7 @@ type AccessIdentity struct {
 	OrganizationRole domain.OrganizationRole
 	Roles            roles.Roles
 	EmailVerified    bool
+	AccountKind      domain.AccountKind
 }
 
 func (i AccessIdentity) HasOrganization() bool {

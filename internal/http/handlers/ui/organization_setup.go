@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/authara-org/authara/internal/domain"
 	"github.com/authara-org/authara/internal/http/kit/httpctx"
 	"github.com/authara-org/authara/internal/http/kit/redirect"
 	authview "github.com/authara-org/authara/internal/http/templates/auth"
@@ -17,7 +18,10 @@ import (
 )
 
 func organizationSetupReturnTo(credentials session.Credentials, returnTo string) string {
-	if credentials.ActiveOrganizationID != uuid.Nil || strings.HasPrefix(returnTo, "/auth/invitations/") {
+	if _, management := redirect.ManagementAudience(returnTo); management {
+		return returnTo
+	}
+	if credentials.AccountKind == domain.AccountKindStaff || credentials.ActiveOrganizationID != uuid.Nil || strings.HasPrefix(returnTo, "/auth/invitations/") {
 		return returnTo
 	}
 	return redirect.WithReturnTo("/auth/organizations/setup", returnTo)
@@ -52,6 +56,9 @@ func (h *UIHandler) OrganizationSetupPost(w http.ResponseWriter, r *http.Request
 		CreatedByUserID: userID,
 	})
 	switch {
+	case errors.Is(err, organization.ErrOrganizationOperationForbidden):
+		h.renderUnauthorized(w, r)
+		return
 	case errors.Is(err, store.ErrInvalidOrganizationName):
 		h.renderFormError(w, r, http.StatusUnprocessableEntity, "Enter a valid organization name.", authview.OrganizationSetupForms())
 		return

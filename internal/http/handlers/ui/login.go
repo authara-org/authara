@@ -20,13 +20,18 @@ import (
 
 func (h *UIHandler) LoginPage(w http.ResponseWriter, r *http.Request) {
 	cookiePolicy := h.sessionCookiePolicy()
-	if flow.TryRedirectAuthenticated(w, r, h.Session, cookiePolicy.AccessTokenTTL, cookiePolicy.RefreshTokenTTL) {
+	if r.URL.Query().Get("switch_account") != "1" && flow.TryRedirectAuthenticated(w, r, h.Session, cookiePolicy.AccessTokenTTL, cookiePolicy.RefreshTokenTTL) {
 		return
 	}
 
 	msg, _ := flash.Read(w, r)
 	if msg != nil {
 		r = r.WithContext(httpctx.WithFlash(r.Context(), msg))
+	}
+
+	if _, management := redirect.ManagementAudience(httpctx.ReturnToOrDefault(r.Context())); management {
+		_ = h.Render(w, r, http.StatusOK, authview.ManagementLogin(h.OAuthProviders.Providers, h.usernameLoginEnabled(), h.appName()))
+		return
 	}
 
 	_ = h.Render(
@@ -94,7 +99,7 @@ func (h *UIHandler) LoginPost(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	credentials, err := h.Session.CreateSessionWithOrganizationState(ctx, user.ID, audience, domain.AuthenticationMethodPassword, ua, now, httputil.ClientIPString(r))
 	if err != nil {
-		h.renderFormError(w, r, http.StatusUnprocessableEntity, "This account is disabled.", authview.LoginForm(usernameLoginEnabled))
+		h.renderFormError(w, r, http.StatusUnprocessableEntity, invalidCredentialsMessage, authview.LoginForm(usernameLoginEnabled))
 		return
 	}
 

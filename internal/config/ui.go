@@ -15,6 +15,7 @@ const (
 )
 
 type UI struct {
+	StaffSignInPath string `env:"AUTHARA_STAFF_SIGN_IN_RETURN_TO"`
 	UserEnabled     bool   `env:"AUTHARA_USER_UI_ENABLED,default=true"`
 	AppName         string `env:"AUTHARA_APP_NAME,default=Authara"`
 	DefaultReturnTo string `env:"AUTHARA_DEFAULT_RETURN_TO,default=/"`
@@ -41,6 +42,13 @@ func (u *UI) validate() error {
 	u.AppName = appName
 	if _, ok := redirect.NormalizeReturnTo(u.DefaultReturnTo); !ok {
 		return fmt.Errorf("invalid AUTHARA_DEFAULT_RETURN_TO %q: must be a safe relative path", u.DefaultReturnTo)
+	}
+	if u.StaffSignInPath != "" {
+		path, err := url.Parse(u.StaffSignInPath)
+		if err != nil || !redirect.IsSafeReturnTo(u.StaffSignInPath) || !redirect.IsSafeReturnTo(path.Path) || path.Host != "" ||
+			path.User != nil || path.Fragment != "" || strings.HasPrefix(path.Path, "/auth/") || path.Path == "/auth" {
+			return fmt.Errorf("AUTHARA_STAFF_SIGN_IN_RETURN_TO must be a same-origin application path")
+		}
 	}
 	if err := u.ErrorPages.validate(); err != nil {
 		return err

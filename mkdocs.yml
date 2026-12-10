@@ -52,6 +52,7 @@ nav:
 
   - Operations:
       - Migrations: operations/migrations.md
+      - Instance Setup and Staff: operations/instance-setup.md
       - Admin Dashboard: operations/admin-dashboard.md
       - Operator Email Templates: operations/operator-email-templates.md
       - Operator Runtime Settings: operations/runtime-settings.md

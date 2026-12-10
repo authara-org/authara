@@ -30,23 +30,35 @@ func Enqueue(
 	data TemplateData,
 	now time.Time,
 ) error {
+	_, err := EnqueueJob(ctx, store, toEmail, template, data, now)
+	return err
+}
+
+func EnqueueJob(
+	ctx context.Context,
+	store JobCreator,
+	toEmail string,
+	template domain.EmailTemplate,
+	data TemplateData,
+	now time.Time,
+) (domain.EmailJob, error) {
 	toEmail = strings.TrimSpace(toEmail)
 	if toEmail == "" {
-		return ErrMissingEmailRecipient
+		return domain.EmailJob{}, ErrMissingEmailRecipient
 	}
 	definition, err := LookupTemplate(template)
 	if err != nil {
-		return err
+		return domain.EmailJob{}, err
 	}
 	if err := validateTemplateData(definition, data); err != nil {
-		return err
+		return domain.EmailJob{}, err
 	}
 	templateData, err := json.Marshal(data)
 	if err != nil {
-		return fmt.Errorf("marshal email template data: %w", err)
+		return domain.EmailJob{}, fmt.Errorf("marshal email template data: %w", err)
 	}
 	deliveryDeadline := now.Add(DefaultDeliveryWindow)
-	_, err = store.CreateEmailJob(ctx, domain.EmailJob{
+	return store.CreateEmailJob(ctx, domain.EmailJob{
 		ToEmail:            toEmail,
 		Template:           template,
 		TemplateData:       templateData,
@@ -55,7 +67,6 @@ func Enqueue(
 		NextAttemptAt:      now,
 		DeliveryDeadlineAt: deliveryDeadline,
 	})
-	return err
 }
 
 func OccurredAt(now time.Time) string {

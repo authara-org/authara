@@ -499,6 +499,9 @@ func (s *Service) acceptInvitation(
 		if err != nil {
 			return err
 		}
+		if user.AccountKind != domain.AccountKindStandard {
+			return ErrOrganizationInviteForbidden
+		}
 		if err := s.store.LockOrganizationForKeyShare(txCtx, organizationID); err != nil {
 			return err
 		}

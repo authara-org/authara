@@ -4,6 +4,8 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/authara-org/authara/internal/http/kit/csrf"
 	"github.com/authara-org/authara/internal/http/kit/httpctx"
@@ -79,5 +81,28 @@ func RequirePublicAPICSRF(next http.Handler) http.Handler {
 			return
 		}
 		requireCSRF.ServeHTTP(w, r)
+	})
+}
+
+// RequireSameOriginForm rejects browser requests from another origin before
+// reading forms that contain installation or staff enrollment credentials.
+func RequireSameOriginForm(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		site := r.Header.Get("Sec-Fetch-Site")
+		if site == "cross-site" || site == "same-site" {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		// With Referrer-Policy: no-referrer, a same-origin browser form may
+		// serialize Origin as null. Require the browser's same-origin
+		// metadata in that case, and still run the CSRF middleware.
+		if origin := r.Header.Get("Origin"); origin != "" && !(origin == "null" && site == "same-origin") {
+			u, err := url.Parse(origin)
+			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || !strings.EqualFold(u.Host, r.Host) || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+				http.Error(w, "Forbidden", http.StatusForbidden)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
 	})
 }

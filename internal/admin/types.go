@@ -44,6 +44,7 @@ type UserSummary struct {
 	DisabledAt         *time.Time
 	Username           string
 	Email              string
+	AccountKind        domain.AccountKind
 	Roles              []string
 	AuthProviderCount  int
 	ActiveSessionCount int
