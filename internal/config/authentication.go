@@ -1,6 +1,9 @@
 package config
 
-import "fmt"
+import (
+	"encoding/base64"
+	"fmt"
+)
 
 const (
 	PasswordMinimumLengthFloor = 8
@@ -12,6 +15,7 @@ const (
 )
 
 type Authentication struct {
+	SetupKey                  string `env:"AUTHARA_SETUP_KEY"`
 	UsernameLoginEnabled      bool   `env:"AUTHARA_USERNAME_LOGIN_ENABLED,default=false"`
 	EmailVerificationRequired bool   `env:"AUTHARA_EMAIL_VERIFICATION_REQUIRED,default=false"`
 	PasswordMinimumLength     int    `env:"AUTHARA_PASSWORD_MIN_LENGTH,default=8"`
@@ -20,6 +24,12 @@ type Authentication struct {
 }
 
 func (a *Authentication) validate() error {
+	if a.SetupKey != "" {
+		key, err := base64.RawURLEncoding.Strict().DecodeString(a.SetupKey)
+		if err != nil || len(key) != 32 || len(a.SetupKey) != base64.RawURLEncoding.EncodedLen(32) {
+			return fmt.Errorf("AUTHARA_SETUP_KEY must encode 32 random bytes as unpadded base64url")
+		}
+	}
 	if a.PasswordMinimumLength < PasswordMinimumLengthFloor || a.PasswordMinimumLength > PasswordMaximumLength {
 		return fmt.Errorf(
 			"AUTHARA_PASSWORD_MIN_LENGTH must be between %d and %d",

@@ -27,6 +27,7 @@ var sensitiveEnvironmentVariables = map[string]struct{}{
 	"AUTHARA_REDIS_PASSWORD":                   {},
 	"AUTHARA_JWT_PRIVATE_KEYS":                 {},
 	"AUTHARA_CHALLENGE_VERIFICATION_CODE_KEYS": {},
+	"AUTHARA_SETUP_KEY":                        {},
 	"AUTHARA_INTERNAL_API_TOKEN":               {},
 	"AUTHARA_WEBHOOK_SECRET":                   {},
 	"AUTHARA_EMAIL_SMTP_USERNAME":              {},

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ import (
 )
 
 type Config struct {
+	SetupKey               string
 	Store                  *store.Store
 	Tx                     *tx.Manager
 	WebhookPublisher       webhook.Publisher
@@ -42,6 +44,8 @@ type AppleCredentialLifecycle interface {
 }
 
 type Service struct {
+	setupConfigured        bool
+	setupKeyHash           [sha256.Size]byte
 	store                  *store.Store
 	tx                     *tx.Manager
 	webhookPublisher       webhook.Publisher
@@ -74,6 +78,8 @@ func New(cfg Config) *Service {
 	}
 
 	return &Service{
+		setupConfigured:        cfg.SetupKey != "",
+		setupKeyHash:           sha256.Sum256([]byte(cfg.SetupKey)),
 		store:                  cfg.Store,
 		tx:                     cfg.Tx,
 		webhookPublisher:       pub,

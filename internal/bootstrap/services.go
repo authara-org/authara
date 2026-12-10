@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"strings"
@@ -145,7 +146,17 @@ func NewServices(app *App) (Services, error) {
 		logging.ModeField(logging.ModeEnabled),
 	)
 
+	setupKey := app.Config.Startup().Authentication.SetupKey
+	if setupKey != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		err := app.Store.EnableInstallationClaim(ctx)
+		cancel()
+		if err != nil {
+			return Services{}, fmt.Errorf("enable installation setup: %w", err)
+		}
+	}
 	authService := auth.New(auth.Config{
+		SetupKey:               setupKey,
 		Store:                  app.Store,
 		Tx:                     txManager,
 		OAuthProviders:         oauthProviders,

@@ -1,3 +1,3 @@
 package schema
 
-const RequiredSchemaVersion = 44
+const RequiredSchemaVersion = 45

@@ -9,4 +9,6 @@ ENV POSTGRESQL_SSL_MODE=disable
 
 COPY dbconfig.yaml [0-9][0-9][0-9]-*.sql ./
 
-ENTRYPOINT ["sql-migrate"]
+COPY --chmod=755 prepare-installation.sh .
+
+ENTRYPOINT ["/migrations/prepare-installation.sh"]
