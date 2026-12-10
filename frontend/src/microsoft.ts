@@ -136,7 +136,10 @@ async function submit(
     const linkID = button.dataset.linkId || "";
     endpoint = `/auth/api/v1/provider-links/recovery/${encodeURIComponent(linkID)}/microsoft?audience=app`;
   } else if (flow === "reauthenticate") {
-    endpoint = `/auth/api/v1/reauthenticate/microsoft?audience=${audience}`;
+    endpoint =
+      audience === "app"
+        ? "/auth/api/v1/reauthenticate/microsoft"
+        : `/auth/reauthenticate/microsoft?return_to=${encodeURIComponent(destination)}`;
     body.authentication_challenge_id =
       button.dataset.authenticationChallengeId || "";
   }

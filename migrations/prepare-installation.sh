@@ -5,13 +5,20 @@ set -eu
 # Status, dry runs, down migrations, and custom migration configs stay read-only here.
 if [ "${1:-}" = up ]; then
     prepare=true
+    option=
     for arg in "$@"; do
+        if [ -n "$option" ]; then
+            arg="$option=$arg"
+            option=
+        fi
         case "$arg" in
-            -dryrun*|--dryrun*|-config|-env) prepare=false ;;
-            -config=./dbconfig.yaml|-config=dbconfig.yaml|-config=/migrations/dbconfig.yaml|-env=default) ;;
-            -config=*|-env=*) prepare=false ;;
+            -config|--config) option=-config ;;
+            -env|--env) option=-env ;;
+            -config=./dbconfig.yaml|-config=dbconfig.yaml|-config=/migrations/dbconfig.yaml|--config=./dbconfig.yaml|--config=dbconfig.yaml|--config=/migrations/dbconfig.yaml|-env=default|--env=default) ;;
+            -dryrun*|--dryrun*|-config=*|--config=*|-env=*|--env=*) prepare=false ;;
         esac
     done
+    if [ -n "$option" ]; then prepare=false; fi
     if [ "$prepare" = true ]; then
         PGHOST="${POSTGRESQL_HOST:-}" PGPORT="${POSTGRESQL_PORT:-}" \
         PGDATABASE="${POSTGRESQL_DATABASE:-}" PGUSER="${POSTGRESQL_USERNAME:-}" \

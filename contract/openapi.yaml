@@ -1228,8 +1228,6 @@ paths:
       operationId: reauthenticateWithApple
       tags: [Sessions]
       summary: Reauthenticate the current session with a linked Apple identity
-      parameters:
-        - $ref: "#/components/parameters/Audience"
       security:
         - accessCookie: []
           csrfCookie: []
@@ -1270,8 +1268,6 @@ paths:
       operationId: reauthenticateWithMicrosoft
       tags: [Sessions]
       summary: Reauthenticate the current session with a linked Microsoft identity
-      parameters:
-        - $ref: "#/components/parameters/Audience"
       security:
         - accessCookie: []
           csrfCookie: []

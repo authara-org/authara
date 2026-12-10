@@ -192,7 +192,10 @@ async function submitAuthorization(
       link_id: button.dataset.linkId || "",
     };
   } else if (flow === "reauthenticate") {
-    endpoint = `/auth/api/v1/reauthenticate/apple?audience=${audience}`;
+    endpoint =
+      audience === "app"
+        ? "/auth/api/v1/reauthenticate/apple"
+        : `/auth/reauthenticate/apple?return_to=${encodeURIComponent(destination)}`;
     body = {
       ...body,
       authentication_challenge_id:

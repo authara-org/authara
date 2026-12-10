@@ -121,25 +121,6 @@ func pageReauthentication(mw Middlewares) func(http.Handler) http.Handler {
 	}
 }
 
-func apiReauthentication(mw Middlewares) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		app := mw.RequireAppAccessAuthAPI(mw.RequireAppVerifiedEmailAPI(next))
-		admin := mw.RequireAdminAccessAuthAPI(mw.RequireAdminVerifiedEmailAPI(next))
-		operator := mw.RequireOperatorAccessAuthAPI(mw.RequireOperatorVerifiedEmailAPI(next))
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			audience, _ := redirect.AudienceFromRequest(r)
-			switch audience {
-			case token.AudienceAdmin:
-				admin.ServeHTTP(w, r)
-			case token.AudienceOperator:
-				operator.ServeHTTP(w, r)
-			default:
-				app.ServeHTTP(w, r)
-			}
-		})
-	}
-}
-
 func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 	pass := func(next http.Handler) http.Handler { return next }
 	if mw.RequirePublicAPICSRF == nil {
@@ -157,12 +138,7 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 	if mw.RequireOperatorVerifiedEmailUI == nil {
 		mw.RequireOperatorVerifiedEmailUI = pass
 	}
-	if mw.RequireAdminVerifiedEmailAPI == nil {
-		mw.RequireAdminVerifiedEmailAPI = pass
-	}
-	if mw.RequireOperatorVerifiedEmailAPI == nil {
-		mw.RequireOperatorVerifiedEmailAPI = pass
-	}
+
 	if cfg.Observability != nil {
 		r.Get("/metrics", cfg.Observability.Handler().ServeHTTP)
 	}
@@ -278,6 +254,8 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 				r.Get("/reauthenticate", uih.ReauthenticatePage)
 				r.Get("/reauthenticate/complete", uih.ReauthenticationCompletePage)
 				r.With(mw.RequireCSRF).Post("/reauthenticate/password", uih.ReauthenticatePasswordPost)
+				r.With(mw.RequireCSRF).Post("/reauthenticate/microsoft", contracth.ReauthenticateWithMicrosoft)
+				r.With(mw.RequireCSRF).Post("/reauthenticate/apple", contracth.ReauthenticateWithApple)
 				r.With(mw.RequireCSRF).Post("/reauthenticate/passkeys/options", uih.ReauthenticatePasskeyOptionsPost)
 				r.With(mw.RequireCSRF).Post("/reauthenticate/passkeys/finish", uih.ReauthenticatePasskeyFinishPost)
 			})
@@ -488,9 +466,6 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 			r.Post("/tokens/refresh", contracth.RefreshTokens)
 			r.Post("/tokens/revoke", contracth.RevokeTokens)
 
-			r.With(apiReauthentication(mw), mw.RequireAPICSRF).Post("/reauthenticate/apple", contracth.ReauthenticateWithApple)
-			r.With(apiReauthentication(mw), mw.RequireAPICSRF).Post("/reauthenticate/microsoft", contracth.ReauthenticateWithMicrosoft)
-
 			r.Group(func(r chi.Router) {
 				r.Use(mw.RequireAppAccessAuthAPI)
 				r.Use(mw.RequireAppVerifiedEmailAPI)
@@ -507,6 +482,8 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 					r.With(mw.RequireRecentAuthenticationAPI).Post("/reauthenticate/check", contracth.CheckRecentAuthentication)
 					r.Post("/reauthenticate/password", contracth.ReauthenticateWithPassword)
 					r.Post("/reauthenticate/google", contracth.ReauthenticateWithGoogle)
+					r.Post("/reauthenticate/microsoft", contracth.ReauthenticateWithMicrosoft)
+					r.Post("/reauthenticate/apple", contracth.ReauthenticateWithApple)
 					r.Post("/reauthenticate/passkeys/options", contracth.BeginPasskeyReauthentication)
 					r.Post("/reauthenticate/passkeys/finish", contracth.FinishPasskeyReauthentication)
 					r.Post("/invitations/accept", contracth.AcceptInvitation)

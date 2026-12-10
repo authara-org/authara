@@ -18,6 +18,9 @@ import (
 )
 
 func organizationSetupReturnTo(credentials session.Credentials, returnTo string) string {
+	if _, management := redirect.ManagementAudience(returnTo); management {
+		return returnTo
+	}
 	if credentials.AccountKind == domain.AccountKindStaff || credentials.ActiveOrganizationID != uuid.Nil || strings.HasPrefix(returnTo, "/auth/invitations/") {
 		return returnTo
 	}

@@ -77,8 +77,6 @@ func NewHTTPServer(app *App, version string) (*httpserver.Server, error) {
 		RequireAppVerifiedEmailAPI:          httpmiddleware.RequireVerifiedEmailAPI(app.Services.Challenge, app.Config, token.AudienceApp, time.Now),
 		RequireAdminVerifiedEmailUI:         httpmiddleware.RequireVerifiedEmailUI(app.Services.Challenge, app.Config, token.AudienceAdmin, time.Now),
 		RequireOperatorVerifiedEmailUI:      httpmiddleware.RequireVerifiedEmailUI(app.Services.Challenge, app.Config, token.AudienceOperator, time.Now),
-		RequireAdminVerifiedEmailAPI:        httpmiddleware.RequireVerifiedEmailAPI(app.Services.Challenge, app.Config, token.AudienceAdmin, time.Now),
-		RequireOperatorVerifiedEmailAPI:     httpmiddleware.RequireVerifiedEmailAPI(app.Services.Challenge, app.Config, token.AudienceOperator, time.Now),
 		RequireRecentAuthenticationUI:       httpmiddleware.RequireRecentAuthenticationUI(app.Services.Session, time.Now),
 		RequireRecentAuthenticationAPI:      httpmiddleware.RequireRecentAuthenticationAPI(app.Services.Session, time.Now),
 		RequireInternalAPIAuth:              httpmiddleware.RequireInternalAPIAuth(app.Config.InternalAPI.Token),
