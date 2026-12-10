@@ -13,6 +13,7 @@ import (
 func toDomainUser(m model.User) domain.User {
 	return domain.User{
 		ID:              m.ID,
+		AccountKind:     domain.AccountKind(m.AccountKind),
 		CreatedAt:       m.CreatedAt,
 		UpdatedAt:       m.UpdatedAt,
 		DisabledAt:      m.DisabledAt,
@@ -40,7 +41,8 @@ const userColumns = `
 	username,
 	username_normalized,
 	email,
-	email_verified_at
+	email_verified_at,
+	account_kind
 `
 
 func scanUser(row rowScanner, m *model.User) error {
@@ -53,21 +55,33 @@ func scanUser(row rowScanner, m *model.User) error {
 		&m.UsernameNormalized,
 		&m.Email,
 		&m.EmailVerifiedAt,
+		&m.AccountKind,
 	)
 }
 
+// CreateUser is the standard account path used by customer onboarding.
 func (s *Store) CreateUser(ctx context.Context, user domain.User) (domain.User, error) {
+	return s.createUser(ctx, user, domain.AccountKindStandard)
+}
+
+// CreateStaffUser is reserved for installation setup and staff invitation redemption.
+func (s *Store) CreateStaffUser(ctx context.Context, user domain.User) (domain.User, error) {
+	return s.createUser(ctx, user, domain.AccountKindStaff)
+}
+
+func (s *Store) createUser(ctx context.Context, user domain.User, kind domain.AccountKind) (domain.User, error) {
 	m := toModelUser(user)
 
 	if err := scanUser(s.queryRow(ctx, `
-		INSERT INTO users (username, username_normalized, email, email_verified_at, disabled_at)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO users (username, username_normalized, email, email_verified_at, disabled_at, account_kind)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING `+userColumns,
 		m.Username,
 		m.UsernameNormalized,
 		m.Email,
 		m.EmailVerifiedAt,
 		m.DisabledAt,
+		kind,
 	), &m); err != nil {
 		return domain.User{}, err
 	}
@@ -316,6 +330,18 @@ func (s *Store) DeleteUserEmailReferences(ctx context.Context, userID uuid.UUID,
 		if _, err := s.exec(ctx, stmt.query, stmt.args...); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// requireStandardAccount checks the stored kind before creating membership.
+func (s *Store) requireStandardAccount(ctx context.Context, userID uuid.UUID) error {
+	var kind domain.AccountKind
+	if err := s.queryRow(ctx, `SELECT account_kind FROM users WHERE id = $1`, userID).Scan(&kind); err != nil {
+		return mapNoRows(err, ErrUserNotFound)
+	}
+	if kind != domain.AccountKindStandard {
+		return ErrOrganizationMembershipNotFound
 	}
 	return nil
 }

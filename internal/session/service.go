@@ -555,6 +555,9 @@ func (s *Service) SwitchSessionOrganization(
 		if err != nil {
 			return err
 		}
+		if user.AccountKind != domain.AccountKindStandard {
+			return ErrForbidden
+		}
 		if err := s.store.LockUserForKeyShare(ctx, userID); err != nil {
 			return err
 		}

@@ -884,3 +884,55 @@ func loadInvitationEmailTemplateData(t *testing.T, ctx context.Context, email st
 	}
 	return data
 }
+
+func TestStaffAccountCannotAcquireCustomerMembership(t *testing.T) {
+	tdb := testutil.OpenTestDB(t)
+	testutil.WithRollbackTx(t, tdb, func(ctx context.Context) {
+		staff, err := tdb.Store.CreateStaffUser(ctx, domain.User{Email: "staff-boundary@example.com", Username: "staff-boundary"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner, err := tdb.Store.CreateUser(ctx, domain.User{Email: "staff-boundary-owner@example.com", Username: "staff-boundary-owner"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if staff.AccountKind != domain.AccountKindStaff || owner.AccountKind != domain.AccountKindStandard {
+			t.Fatal("account creation did not preserve the server-selected kinds")
+		}
+
+		multi := New(Config{Store: tdb.Store, Tx: tdb.Tx, Mode: OrgModeMulti, PublicURL: "https://auth.example.com"})
+		single := New(Config{Store: tdb.Store, Tx: tdb.Tx, Mode: OrgModeSingle})
+		input := CreateOrganizationInput{Name: "Customer organization", CreatedByUserID: staff.ID}
+		if _, _, err := multi.CreateOrganization(ctx, input); !errors.Is(err, ErrOrganizationOperationForbidden) {
+			t.Fatalf("staff multi-mode organization creation: %v", err)
+		}
+		if _, _, err := single.CreateOrganizationForOrglessUser(ctx, input); !errors.Is(err, ErrOrganizationOperationForbidden) {
+			t.Fatalf("staff single-mode organization creation: %v", err)
+		}
+		org, _, err := multi.CreateOrganization(ctx, CreateOrganizationInput{Name: "Customer organization", CreatedByUserID: owner.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		invitation, err := multi.CreateInvitation(ctx, CreateInvitationInput{
+			OrganizationID: org.ID, ActorUserID: owner.ID, Email: staff.Email,
+			Role: domain.OrganizationRoleMember, Now: time.Now().UTC(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, service := range []*Service{single, multi} {
+			_, err := service.AcceptInvitationByID(ctx, AcceptInvitationByIDInput{UserID: staff.ID, InvitationID: invitation.Invitation.ID})
+			if !errors.Is(err, ErrOrganizationInviteForbidden) {
+				t.Fatalf("staff customer invitation acceptance: %v", err)
+			}
+		}
+		if _, err := tdb.Store.CreateOrganizationMembership(ctx, domain.OrganizationMembership{
+			OrganizationID: org.ID, UserID: staff.ID, Role: domain.OrganizationRoleMember,
+		}); !errors.Is(err, store.ErrOrganizationMembershipNotFound) {
+			t.Fatalf("staff direct membership creation: %v", err)
+		}
+		if roles, err := tdb.Store.GetUserPlatformRoleNames(ctx, staff.ID); err != nil || len(roles) != 0 {
+			t.Fatalf("staff account received platform roles: %v, %v", roles, err)
+		}
+	})
+}

@@ -124,6 +124,9 @@ func (s *Service) EnsureDefaultOrganization(ctx context.Context, user domain.Use
 func (s *Service) EnsureInitialOrganization(ctx context.Context, user domain.User, source SignupSource) (domain.Organization, domain.OrganizationMembership, bool, error) {
 	var org domain.Organization
 	var membership domain.OrganizationMembership
+	if user.AccountKind != domain.AccountKindStandard {
+		return org, membership, false, ErrOrganizationOperationForbidden
+	}
 	plan, err := SignupOrganizationPlanFor(s.mode, source)
 	if err != nil || !plan.CreateInitialOrg {
 		return org, membership, false, err
@@ -180,12 +183,15 @@ func (s *Service) CreateOrganization(ctx context.Context, in CreateOrganizationI
 	var org domain.Organization
 	var membership domain.OrganizationMembership
 	err := s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
-		if _, err := s.store.GetUserByID(txCtx, in.CreatedByUserID); err != nil {
+		user, err := s.store.GetUserByID(txCtx, in.CreatedByUserID)
+		if err != nil {
 			return err
+		}
+		if user.AccountKind != domain.AccountKindStandard {
+			return ErrOrganizationOperationForbidden
 		}
 
 		createdBy := in.CreatedByUserID
-		var err error
 		org, err = s.store.CreateOrganization(txCtx, domain.Organization{
 			Name:            in.Name,
 			Kind:            domain.OrganizationKindTeam,
@@ -228,8 +234,12 @@ func (s *Service) CreateOrganizationForOrglessUser(ctx context.Context, in Creat
 	var org domain.Organization
 	var membership domain.OrganizationMembership
 	err := s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
-		if err := s.store.LockUserForUpdate(txCtx, in.CreatedByUserID); err != nil {
+		user, err := s.store.GetUserByIDForUpdate(txCtx, in.CreatedByUserID)
+		if err != nil {
 			return err
+		}
+		if user.AccountKind != domain.AccountKindStandard {
+			return ErrOrganizationOperationForbidden
 		}
 		memberships, err := s.store.ListOrganizationMembershipsByUserID(txCtx, in.CreatedByUserID)
 		if err != nil {

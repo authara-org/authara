@@ -220,6 +220,9 @@ func (s *Store) DeleteOrganization(ctx context.Context, organizationID uuid.UUID
 }
 
 func (s *Store) CreateOrganizationMembership(ctx context.Context, membership domain.OrganizationMembership) (domain.OrganizationMembership, error) {
+	if err := s.requireStandardAccount(ctx, membership.UserID); err != nil {
+		return domain.OrganizationMembership{}, err
+	}
 	m := toModelOrganizationMembership(membership)
 
 	if err := scanOrganizationMembership(s.queryRow(ctx, `
@@ -487,6 +490,9 @@ func (s *Store) EnsureOrganizationForUser(ctx context.Context, userID uuid.UUID,
 }
 
 func (s *Store) EnsureOrganizationForUserWithCreated(ctx context.Context, userID uuid.UUID, name string, kind domain.OrganizationKind) (domain.Organization, domain.OrganizationMembership, bool, error) {
+	if err := s.requireStandardAccount(ctx, userID); err != nil {
+		return domain.Organization{}, domain.OrganizationMembership{}, false, err
+	}
 	var org model.Organization
 	name, err := normalizeOrganizationName(name)
 	if err != nil {

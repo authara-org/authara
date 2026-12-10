@@ -31,6 +31,7 @@ templ UserDetail(detail adminsvc.UserDetail, features FeatureFlags) {
 						{"User ID", detail.User.ID.String()},
 						{"Username", detail.User.Username},
 						{"Email", detail.User.Email},
+						{"Account kind", string(detail.User.AccountKind)},
 						{"Created", formatTime(detail.User.CreatedAt)},
 						{"Updated", formatTime(detail.User.UpdatedAt)},
 						{"Disabled at", formatTimePtr(detail.User.DisabledAt)},

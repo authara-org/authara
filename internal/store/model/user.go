@@ -7,9 +7,10 @@ import (
 )
 
 type User struct {
-	ID        uuid.UUID `db:"id"`
-	CreatedAt time.Time `db:"created_at"`
-	UpdatedAt time.Time `db:"updated_at"`
+	AccountKind string    `db:"account_kind"`
+	ID          uuid.UUID `db:"id"`
+	CreatedAt   time.Time `db:"created_at"`
+	UpdatedAt   time.Time `db:"updated_at"`
 
 	DisabledAt *time.Time `db:"disabled_at"`
 
