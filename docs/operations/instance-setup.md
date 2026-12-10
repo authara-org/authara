@@ -39,7 +39,7 @@ A link preview leaves enrollment pending. Reissue replaces the old link and
 starts a new validity window. Revoke cancels enrollment. If the address already
 belongs to any Authara account, request another work address.
 
-Delivery goes through the Staff invitation template and the shared email worker.
+Delivery goes through the fixed Staff invitation template and the shared email worker. The operator can enable or disable delivery from the templates list.
 Queued jobs can retry. **Accepted by mail server** reflects SMTP acceptance.
 Check the delivery state and SMTP configuration before reissuing a failed
 message. A previous email can still arrive after reissue or revoke. Its proof

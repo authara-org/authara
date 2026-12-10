@@ -69,14 +69,13 @@ func ManagementAudience(target string) (token.Audience, bool) {
 	}
 }
 
-// ManagementRecovery accepts the login URL used as return_to by password reset.
-func ManagementRecovery(target string) bool {
+// ManagementRecoveryAudience reads the console selected by the reset return.
+func ManagementRecoveryAudience(target string) (token.Audience, bool) {
 	u, err := url.Parse(target)
 	if err != nil || !IsSafeReturnTo(target) || u.Path != "/auth/login" {
-		return false
+		return "", false
 	}
-	_, ok := ManagementAudience(u.Query().Get(ReturnToQueryParam))
-	return ok
+	return ManagementAudience(u.Query().Get(ReturnToQueryParam))
 }
 
 // StaffRecovery is the native recovery return from the staff acceptance page.

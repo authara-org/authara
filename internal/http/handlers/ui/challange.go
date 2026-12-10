@@ -222,8 +222,8 @@ func (h *UIHandler) ResendChallengePost(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if h.UserUIEnabled != nil && !h.UserUIEnabled() {
-		err = h.Challenge.ResendPasswordResetChallenge(ctx, challengeID, time.Now().UTC())
+	if scope := h.passwordResetScope(r); scope != "" {
+		err = h.Challenge.ResendPasswordResetChallenge(ctx, challengeID, time.Now().UTC(), scope)
 	} else {
 		err = h.Challenge.ResendChallenge(ctx, challengeID, time.Now().UTC())
 	}

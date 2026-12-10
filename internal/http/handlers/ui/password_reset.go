@@ -89,15 +89,12 @@ func (h *UIHandler) PasswordResetRequestPost(w http.ResponseWriter, r *http.Requ
 	var challengeID string
 
 	user, err := h.Auth.GetUserByEmail(ctx, form.Email)
-	if err == nil && h.UserUIEnabled != nil && !h.UserUIEnabled() &&
-		redirect.StaffRecovery(httpctx.ReturnToOrDefault(ctx)) && user.AccountKind != domain.AccountKindStaff {
-		err = store.ErrUserNotFound
-	}
 	switch {
 	case err == nil:
 		id, err := h.Challenge.CreatePasswordResetChallenge(
 			ctx,
 			challenge.CreatePasswordResetChallengeInput{
+				Scope:        h.passwordResetScope(r),
 				UserID:       user.ID,
 				Email:        user.Email,
 				PasswordHash: passwordHash,
@@ -178,12 +175,14 @@ func (h *UIHandler) verifyPasswordResetChallengePost(
 ) {
 	ctx := r.Context()
 
-	err := h.Challenge.CompletePasswordResetChallenge(
+	scope := h.passwordResetScope(r)
+	err := h.Challenge.CompleteScopedPasswordReset(
 		ctx,
 		challengeID,
 		code,
 		h.Verification,
 		time.Now().UTC(),
+		scope,
 	)
 	if err != nil {
 		message := h.verifyChallengeErrorMessage(err)
@@ -201,6 +200,10 @@ func (h *UIHandler) verifyPasswordResetChallengePost(
 	}
 
 	session.ClearSessionCookies(w)
+	if scope != "" {
+		redirect.Redirect(w, r, httpctx.ReturnToOrManualDefault(ctx, "/auth/setup"), http.StatusSeeOther)
+		return
+	}
 
 	c := templ.Join(
 		authview.Login(h.OAuthProviders.Providers, h.usernameLoginEnabled(), h.appName()),
@@ -215,4 +218,13 @@ func (h *UIHandler) verifyPasswordResetChallengePost(
 		httpctx.ReturnToOrManualDefault(ctx, "/auth/login"),
 		c,
 	)
+}
+
+func (h *UIHandler) passwordResetScope(r *http.Request) challenge.PasswordResetScope {
+	target, _ := httpctx.ReturnTo(r.Context())
+	if redirect.StaffRecovery(target) {
+		return challenge.PasswordResetStaff
+	}
+	audience, _ := redirect.ManagementRecoveryAudience(target)
+	return challenge.PasswordResetScope(audience)
 }

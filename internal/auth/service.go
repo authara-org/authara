@@ -688,7 +688,10 @@ func (s *Service) loginWithExternalIdentity(ctx context.Context, in LoginInput) 
 			return err
 		}
 
-		// provider does not exist
+		// Management sign-in can only use a provider already linked to an account.
+		if in.ExistingAccountOnly {
+			return ErrInvalidCredentials
+		}
 		emailExists, err := s.store.UserExistsByEmail(txCtx, in.Email)
 		if err != nil {
 			return err

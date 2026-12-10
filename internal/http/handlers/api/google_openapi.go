@@ -80,6 +80,7 @@ func (h *APIHandler) contractGoogleLogin(
 	header http.Header,
 ) contract.LoginWithGoogleResponseObject {
 	user, err := h.Auth.Login(ctx, auth.LoginInput{
+		ExistingAccountOnly:   audience != token.AudienceApp,
 		Provider:              domain.ProviderGoogle,
 		Email:                 identity.Email,
 		OAuthID:               identity.OAuthID,

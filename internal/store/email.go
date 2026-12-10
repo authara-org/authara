@@ -296,6 +296,11 @@ func (s *Store) ReapStaleEmailJobs(
 				WHEN job.attempt_count >= $3 OR job.delivery_deadline_at <= $4 THEN 'failed'
 				ELSE 'pending'
 			END,
+		    template_data = CASE
+				WHEN job.template = 'staff_invitation'
+				     AND (job.attempt_count >= $3 OR job.delivery_deadline_at <= $4) THEN NULL
+				ELSE job.template_data
+			END,
 		    next_attempt_at = CASE
 				WHEN job.attempt_count >= $3 OR job.delivery_deadline_at <= $4 THEN job.next_attempt_at
 				ELSE LEAST(

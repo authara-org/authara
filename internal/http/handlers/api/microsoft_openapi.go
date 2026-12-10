@@ -159,7 +159,8 @@ func (h *APIHandler) LoginWithMicrosoft(ctx context.Context, request contract.Lo
 		invitationToken = strings.TrimSpace(*request.Body.InvitationToken)
 	}
 	user, err := h.Auth.Login(ctx, auth.LoginInput{
-		Provider: domain.ProviderMicrosoft, Email: identity.Email, OAuthID: identity.OAuthID,
+		ExistingAccountOnly: audience != token.AudienceApp,
+		Provider:            domain.ProviderMicrosoft, Email: identity.Email, OAuthID: identity.OAuthID,
 		ProviderEmailVerified: identity.EmailVerified, InvitationToken: invitationToken,
 	})
 	if err != nil {

@@ -31,6 +31,7 @@ type LoginInput struct {
 	OAuthID               string
 	ProviderEmailVerified bool
 	InvitationToken       string
+	ExistingAccountOnly   bool
 }
 
 type OAuthIdentityInput struct {

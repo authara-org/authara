@@ -30,11 +30,7 @@ func (h *UIHandler) LoginPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, management := redirect.ManagementAudience(httpctx.ReturnToOrDefault(r.Context())); management {
-		providers := h.OAuthProviders.Providers
-		if h.UserUIEnabled != nil && !h.UserUIEnabled() {
-			providers = nil
-		}
-		_ = h.Render(w, r, http.StatusOK, authview.ManagementLogin(providers, h.usernameLoginEnabled(), h.appName()))
+		_ = h.Render(w, r, http.StatusOK, authview.ManagementLogin(h.OAuthProviders.Providers, h.usernameLoginEnabled(), h.appName()))
 		return
 	}
 

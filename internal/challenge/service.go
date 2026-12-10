@@ -172,11 +172,11 @@ func (s *Service) ResendChallenge(
 	return s.resendChallenge(ctx, challengeID, now, "")
 }
 
-func (s *Service) ResendPasswordResetChallenge(ctx context.Context, challengeID uuid.UUID, now time.Time) error {
-	return s.resendChallenge(ctx, challengeID, now, domain.ChallengePurposePasswordReset)
+func (s *Service) ResendPasswordResetChallenge(ctx context.Context, challengeID uuid.UUID, now time.Time, scope PasswordResetScope) error {
+	return s.resendChallenge(ctx, challengeID, now, scope)
 }
 
-func (s *Service) resendChallenge(ctx context.Context, challengeID uuid.UUID, now time.Time, purpose domain.ChallengePurpose) error {
+func (s *Service) resendChallenge(ctx context.Context, challengeID uuid.UUID, now time.Time, scope PasswordResetScope) error {
 	policy := s.policy.CurrentChallenge()
 	var resultErr error
 
@@ -186,7 +186,7 @@ func (s *Service) resendChallenge(ctx context.Context, challengeID uuid.UUID, no
 			return err
 		}
 
-		if purpose != "" && challenge.Purpose != purpose {
+		if scope != "" && challenge.Purpose != domain.ChallengePurposePasswordReset {
 			return store.ErrorChallengeNotFound
 		}
 		if err := s.validateChallengeForResend(challenge, now, policy.MinimumResendInterval); err != nil {
@@ -199,6 +199,20 @@ func (s *Service) resendChallenge(ctx context.Context, challengeID uuid.UUID, no
 				return nil
 			}
 			return err
+		}
+
+		if scope != "" {
+			action, err := s.store.GetPendingPasswordResetByChallengeID(txCtx, challenge.ID)
+			if err != nil {
+				return err
+			}
+			if _, err := s.requirePasswordResetEligibility(txCtx, action.UserID, challenge.Email, scope); err != nil {
+				if errors.Is(err, ErrPasswordResetUnavailable) {
+					resultErr = ErrChallengeConsumed
+					return nil
+				}
+				return err
+			}
 		}
 
 		ok, err := s.store.IncrementChallengeResendCount(txCtx, challengeID, now)

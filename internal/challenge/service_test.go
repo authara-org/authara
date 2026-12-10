@@ -1445,3 +1445,33 @@ func assertPasswordHash(t *testing.T, ctx context.Context, tdb *testutil.TestDB,
 		t.Fatalf("password hash = %v, err=%v, want %q", provider.PasswordHash, err, want)
 	}
 }
+
+func TestPasswordResetScopeRequiresMatchingManagementRole(t *testing.T) {
+	tdb := testutil.OpenTestDB(t)
+	testutil.WithRollbackTx(t, tdb, func(ctx context.Context) {
+		now := time.Now().UTC()
+		user := createPendingActionTestUser(t, ctx, tdb, "scope-reset@example.test")
+		svc := New(Config{Store: tdb.Store, Tx: tdb.Tx, ChallengeTTL: time.Hour})
+		in := CreatePasswordResetChallengeInput{UserID: user.ID, Email: user.Email, PasswordHash: "fixture-password-hash", Scope: PasswordResetAdmin}
+		opaque, err := svc.CreatePasswordResetChallenge(ctx, in, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tdb.Store.GetPendingPasswordResetByChallengeID(ctx, opaque); !errors.Is(err, store.ErrorPendingPasswordResetNotFound) {
+			t.Fatalf("standard account received a console reset: %v", err)
+		}
+		if err := tdb.Store.AddUserPlatformRoleByName(ctx, user.ID, "admin"); err != nil {
+			t.Fatal(err)
+		}
+		allowed, err := svc.CreatePasswordResetChallenge(ctx, in, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tdb.Store.GetPendingPasswordResetByChallengeID(ctx, allowed); err != nil {
+			t.Fatalf("admin account did not receive a console reset: %v", err)
+		}
+		if _, err := svc.requirePasswordResetEligibility(ctx, user.ID, user.Email, PasswordResetOperator); !errors.Is(err, ErrPasswordResetUnavailable) {
+			t.Fatalf("operator scope accepted the admin account: %v", err)
+		}
+	})
+}

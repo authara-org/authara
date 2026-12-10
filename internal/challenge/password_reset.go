@@ -9,11 +9,21 @@ import (
 	"github.com/authara-org/authara/internal/domain"
 	"github.com/authara-org/authara/internal/email"
 	"github.com/authara-org/authara/internal/securityevent"
+	"github.com/authara-org/authara/internal/session/roles"
 	"github.com/authara-org/authara/internal/store"
 	"github.com/google/uuid"
 )
 
+type PasswordResetScope string
+
+const (
+	PasswordResetStaff    PasswordResetScope = "staff"
+	PasswordResetAdmin    PasswordResetScope = "admin"
+	PasswordResetOperator PasswordResetScope = "operator"
+)
+
 type CreatePasswordResetChallengeInput struct {
+	Scope        PasswordResetScope
 	UserID       uuid.UUID
 	Email        string
 	PasswordHash string
@@ -36,7 +46,7 @@ func (s *Service) CreatePasswordResetChallenge(
 				}
 				return err
 			}
-			if _, err := s.requirePasswordResetEligibility(txCtx, in.UserID, in.Email); err != nil {
+			if _, err := s.requirePasswordResetEligibility(txCtx, in.UserID, in.Email, in.Scope); err != nil {
 				return err
 			}
 			_, err := s.store.CreatePendingPasswordReset(txCtx, domain.PendingPasswordReset{
@@ -61,6 +71,17 @@ func (s *Service) CompletePasswordResetChallenge(
 	code string,
 	verifier *VerificationCodeService,
 	now time.Time,
+) error {
+	return s.CompleteScopedPasswordReset(ctx, challengeID, code, verifier, now, "")
+}
+
+func (s *Service) CompleteScopedPasswordReset(
+	ctx context.Context,
+	challengeID uuid.UUID,
+	code string,
+	verifier *VerificationCodeService,
+	now time.Time,
+	scope PasswordResetScope,
 ) error {
 	_, err := s.verifyChallenge(
 		ctx,
@@ -94,7 +115,7 @@ func (s *Service) CompletePasswordResetChallenge(
 			if err != nil {
 				return err
 			}
-			user, err := s.requirePasswordResetEligibility(txCtx, action.UserID, challenge.Email)
+			user, err := s.requirePasswordResetEligibility(txCtx, action.UserID, challenge.Email, scope)
 			if err != nil {
 				return err
 			}
@@ -112,6 +133,7 @@ func (s *Service) requirePasswordResetEligibility(
 	ctx context.Context,
 	userID uuid.UUID,
 	challengeEmail string,
+	scope PasswordResetScope,
 ) (domain.User, error) {
 	user, err := s.store.GetUserByID(ctx, userID)
 	if errors.Is(err, store.ErrUserNotFound) {
@@ -127,6 +149,10 @@ func (s *Service) requirePasswordResetEligibility(
 		return domain.User{}, ErrPasswordResetUnavailable
 	}
 
+	if err := s.requirePasswordResetScope(ctx, user, scope); err != nil {
+		return domain.User{}, err
+	}
+
 	provider, err := s.store.GetAuthProviderByMethodAndUserID(ctx, domain.ProviderPassword, userID)
 	if errors.Is(err, store.ErrorAuthProviderNotFound) {
 		return domain.User{}, ErrPasswordResetUnavailable
@@ -138,6 +164,30 @@ func (s *Service) requirePasswordResetEligibility(
 		return domain.User{}, ErrPasswordResetUnavailable
 	}
 	return user, nil
+}
+
+func (s *Service) requirePasswordResetScope(ctx context.Context, user domain.User, scope PasswordResetScope) error {
+	switch scope {
+	case "":
+		return nil
+	case PasswordResetStaff:
+		if user.AccountKind == domain.AccountKindStaff {
+			return nil
+		}
+	case PasswordResetAdmin, PasswordResetOperator:
+		role := roles.DBAdminRoleName
+		if scope == PasswordResetOperator {
+			role = roles.DBOperatorRoleName
+		}
+		allowed, err := s.store.UserHasPlatformRole(ctx, user.ID, role)
+		if err != nil {
+			return err
+		}
+		if allowed {
+			return nil
+		}
+	}
+	return ErrPasswordResetUnavailable
 }
 
 func (s *Service) executePasswordReset(

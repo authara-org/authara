@@ -42,6 +42,7 @@ type TemplateData map[string]string
 // TemplateDefinition describes one Core-owned transactional email and its
 // fixed operator-editable contract.
 type TemplateDefinition struct {
+	Fixed       bool
 	Key         domain.EmailTemplate
 	DisplayName string
 	Description string
@@ -110,6 +111,7 @@ var templateCatalog = []TemplateDefinition{
 	},
 	{
 		Key:                    domain.EmailTemplateStaffInvitation,
+		Fixed:                  true,
 		DisplayName:            "Staff invitation",
 		Description:            "Sent to the exact mailbox invited to enroll as staff.",
 		DefaultSubjectTemplate: "Set up your Authara staff account",

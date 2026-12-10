@@ -18,9 +18,11 @@ for (const endpoint of [base, mail]) {
 assert.ok(setupKey, "Set the disposable instance's setup key.");
 
 const suffix = randomBytes(5).toString("hex");
-const owner = `owner-${suffix}@example.test`;
+const owners = [`owner-${suffix}@example.test`, `contender-${suffix}@example.test`];
+const customer = `customer-${suffix}@example.test`;
 const staff = `staff-${suffix}@example.test`;
 const revoked = `revoked-${suffix}@example.test`;
+const api = new URL("/auth/api/v1/", base);
 const password = randomBytes(24).toString("base64url");
 let step = "start Chromium";
 
@@ -56,6 +58,40 @@ async function signIn(page, target, email) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
+async function codeFromMail(address) {
+  const message = await latestMail(address, (value) => /\b\d{6}\b/.test(value.Text || ""));
+  return message.Text.match(/\b\d{6}\b/)[0];
+}
+
+async function tokenLogin(request, email, audience, secret = password) {
+  return request.post(new URL(`login?audience=${audience}&session_transport=token`, api).href, {
+    data: { identifier: email, password: secret },
+  });
+}
+
+async function registerCustomer(guest) {
+  assert.equal((await guest.request.get(new URL("csrf", api).href)).status(), 200);
+  const cookies = await guest.cookies(base.href);
+  const csrf = cookies.find(({ name }) => name === "authara_csrf");
+  assert.ok(csrf);
+  const headers = { "X-CSRF-Token": csrf.value };
+  const challenge = await guest.request.post(new URL("signup/challenges?audience=app", api).href, {
+    headers,
+    data: { email: customer, password },
+  });
+  assert.equal(challenge.status(), 202);
+  const { challenge_id } = await challenge.json();
+  const code = await codeFromMail(customer);
+  const created = await guest.request.post(new URL("signup/challenges/verify?audience=app", api).href, {
+    headers,
+    data: { challenge_id, code },
+  });
+  assert.equal(created.status(), 201);
+  const session = await created.json();
+  assert.equal(session.user.account_kind, "standard");
+  return session.user.id;
+}
+
 async function sendInvitation(admin, address) {
   await admin.locator("#staff-email").fill(address);
   await admin.getByRole("button", { name: "Invite staff", exact: true }).click();
@@ -76,7 +112,7 @@ async function run() {
     await admin.goto(new URL("/auth/setup", base).href);
     await admin.getByRole("button", { name: "Create instance owner" }).waitFor();
     await admin.locator("#setup-key").fill(setupKey);
-    await admin.locator("#setup-email").fill(owner);
+    await admin.locator("#setup-email").fill(owners[0]);
     await admin.locator("#setup-password").fill(password);
     const setupReplica = new URL(process.env.AUTHARA_VERIFY_REPLICA_URL || base);
     assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(setupReplica.hostname));
@@ -84,7 +120,7 @@ async function run() {
     const csrf = await invitee.locator("input[name=csrf_token]").inputValue();
     const [contender] = await Promise.all([
       guest.request.post(new URL("/auth/setup", setupReplica).href, {
-        form: { csrf_token: csrf, setup_key: setupKey, email: owner, password },
+        form: { csrf_token: csrf, setup_key: setupKey, email: owners[1], password },
         maxRedirects: 0,
       }),
       admin.getByRole("button", { name: "Create instance owner" }).click(),
@@ -95,18 +131,29 @@ async function run() {
     await invitee.getByRole("heading", { name: "Authara is ready" }).waitFor();
     assert.equal(await invitee.locator("#setup-key").count(), 0);
 
+    const ownerLogin = await Promise.all(owners.map((email) => tokenLogin(guest.request, email, "admin")));
+    assert.equal(ownerLogin.filter((result) => result.status() === 200).length, 1);
+    const owner = owners[ownerLogin.findIndex((result) => result.status() === 200)];
+
     step = "native admin and required mailbox verification";
     await signIn(admin, "/auth/admin", owner);
     if (verifyEmail) {
       await admin.getByRole("button", { name: "Send verification code" }).click();
-      const email = await latestMail(owner, (message) => /\b\d{6}\b/.test(message.Text || ""));
-      await admin.locator("#verification-code").fill(email.Text.match(/\b\d{6}\b/)[0]);
+      await admin.locator("#verification-code").fill(await codeFromMail(owner));
       await admin.getByRole("button", { name: "Verify and continue" }).click();
     }
     await admin.getByRole("link", { name: "Staff", exact: true }).waitFor();
     await admin.goto(new URL("/auth/operator", base).href);
     await admin.getByRole("heading", { name: "Operator", exact: true }).waitFor();
     await admin.goto(new URL("/auth/admin/staff", base).href);
+
+    step = "customer account and Staff administration CSRF";
+    const customerID = await registerCustomer(guest);
+    const invalidInvite = await adminContext.request.post(new URL("/auth/admin/staff", base).href, {
+      form: { email: staff },
+      maxRedirects: 0,
+    });
+    assert.equal(invalidInvite.status(), 403);
 
     step = "staff invitation reissue and explicit verified acceptance";
     const row = await sendInvitation(admin, staff);
@@ -122,6 +169,9 @@ async function run() {
     await invitee.locator("#staff-password").fill(password);
     await invitee.getByRole("button", { name: "Accept staff invitation" }).click();
     await invitee.getByRole("heading", { name: "Account ready" }).waitFor();
+    const browserIdentity = await guest.request.get(new URL("user", api).href);
+    assert.equal(browserIdentity.status(), 200);
+    assert.equal((await browserIdentity.json()).id, customerID);
     await admin.goto(new URL("/auth/admin/staff", base).href);
     await admin.getByRole("row").filter({ hasText: staff }).getByRole("link", { name: "Open user" }).waitFor();
     await invitee.goto(invitationLink(replacement));
@@ -136,12 +186,7 @@ async function run() {
     await invitee.getByRole("heading", { name: "Request a new invitation" }).waitFor();
 
     step = "staff app audience, refresh and verified current user";
-    const api = new URL("/auth/api/v1/", base);
-    const login = async (audience) =>
-      guest.request.post(new URL(`login?audience=${audience}&session_transport=token`, api).href, {
-        data: { identifier: staff, password },
-      });
-    const signedIn = await login("app");
+    const signedIn = await tokenLogin(guest.request, staff, "app");
     assert.equal(signedIn.status(), 200);
     const credentials = await signedIn.json();
     assert.equal(credentials.user.account_kind, "staff");
@@ -152,7 +197,7 @@ async function run() {
       can_create_organization: false,
     });
     for (const audience of ["admin", "operator"]) {
-      assert.equal((await login(audience)).status(), 403);
+      assert.equal((await tokenLogin(guest.request, staff, audience)).status(), 403);
     }
     const refreshed = await guest.request.post(new URL("tokens/refresh", api).href, {
       data: { refresh_token: credentials.refresh_token, audience: "app" },
@@ -170,8 +215,20 @@ async function run() {
     step = "customer UI routing and native staff recovery";
     const reset = await invitee.goto(new URL("/auth/password-reset?return_to=%2Fauth%2Fstaff%2Faccept%3Fready%3D1", base).href);
     assert.equal(reset.status(), 200);
-    const customer = await invitee.goto(new URL("/auth/signup", base).href);
-    assert.equal(customer.status(), hostedUI ? 200 : 404);
+    const newPassword = randomBytes(24).toString("base64url");
+    await invitee.locator("#email").fill(staff);
+    await invitee.locator("#new-password").fill(newPassword);
+    await invitee.getByRole("button", { name: "Send reset code" }).click();
+    const code = await codeFromMail(staff);
+    for (let index = 0; index < code.length; index++) {
+      await invitee.locator(`#code-${index}`).fill(code[index]);
+    }
+    await invitee.getByRole("button", { name: "Confirm", exact: true }).click();
+    await invitee.waitForURL(/\/auth\/(staff\/accept|login)/);
+    assert.equal((await guest.request.get(new URL("user", api).href, { headers })).status(), 401);
+    assert.equal((await tokenLogin(guest.request, staff, "app", newPassword)).status(), 200);
+    const customerPage = await invitee.goto(new URL("/auth/signup", base).href);
+    assert.equal(customerPage.status(), hostedUI ? 200 : 404);
 
     console.log("Passed browser setup, Authara consoles, Staff invitation lifecycle, app refresh and audience, and customer UI routing.");
   } finally {

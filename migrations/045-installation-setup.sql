@@ -7,6 +7,8 @@ CREATE TABLE authara.installation_setup (
     CHECK ((state = 'sealed') = (sealed_at IS NOT NULL))
 );
 
+LOCK TABLE authara.users IN SHARE ROW EXCLUSIVE MODE;
+
 -- +migrate StatementBegin
 DO $setup$
 DECLARE

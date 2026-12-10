@@ -8,7 +8,7 @@ import (
 
 func (s *Store) EnableInstallationClaim(ctx context.Context) error {
 	_, err := s.exec(ctx, `
-		UPDATE installation_setup SET state = 'claimable' WHERE singleton AND state = 'fresh'`)
+		UPDATE installation_setup SET state = 'claimable' WHERE singleton AND state = 'fresh' AND NOT EXISTS (SELECT FROM users)`)
 	return err
 }
 
