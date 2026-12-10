@@ -32,6 +32,7 @@ settings_metadata:
   AUTHARA_USER_UI_ENABLED: {control: hybrid, reload: dynamic, sensitive: false, group: ui}
   AUTHARA_APP_NAME: {control: hybrid, reload: dynamic, sensitive: false, group: branding}
   AUTHARA_DEFAULT_RETURN_TO: {control: hybrid, reload: dynamic, sensitive: false, group: public_url}
+  AUTHARA_STAFF_SIGN_IN_RETURN_TO: {control: env, reload: startup, sensitive: false, group: public_url}
   AUTHARA_ERROR_PAGE_BAD_REQUEST_URL: {control: hybrid, reload: dynamic, sensitive: false, group: error_pages}
   AUTHARA_ERROR_PAGE_UNAUTHORIZED_URL: {control: hybrid, reload: dynamic, sensitive: false, group: error_pages}
   AUTHARA_ERROR_PAGE_FORBIDDEN_URL: {control: hybrid, reload: dynamic, sensitive: false, group: error_pages}
@@ -43,6 +44,7 @@ settings_metadata:
   AUTHARA_ERROR_PAGE_INTERNAL_SERVER_ERROR_URL: {control: hybrid, reload: dynamic, sensitive: false, group: error_pages}
   AUTHARA_TRUST_PROXY_HEADERS: {control: env, reload: startup, sensitive: false, group: public_url}
   AUTHARA_TRUSTED_PROXY_CIDRS: {control: env, reload: startup, sensitive: false, group: public_url}
+  AUTHARA_SETUP_KEY: {control: env, reload: startup, sensitive: true, group: authentication}
   AUTHARA_USERNAME_LOGIN_ENABLED: {control: hybrid, reload: dynamic, sensitive: false, group: authentication}
   AUTHARA_EMAIL_VERIFICATION_REQUIRED: {control: hybrid, reload: dynamic, sensitive: false, group: authentication}
   AUTHARA_PASSKEY_CLONE_RESPONSE: {control: hybrid, reload: dynamic, sensitive: false, group: authentication}
@@ -343,6 +345,11 @@ variables:
     default: /
     notes: Safe relative path used after auth flows when return_to is not provided.
 
+  - name: AUTHARA_STAFF_SIGN_IN_RETURN_TO
+    stability: stable
+    required: false
+    description: Optional same-origin application destination after staff enrollment.
+
   - name: AUTHARA_ERROR_PAGE_BAD_REQUEST_URL
     stability: stable
     required: false
@@ -413,6 +420,11 @@ variables:
   # ------------------------------------------------------------
   # Authentication
   # ------------------------------------------------------------
+
+  - name: AUTHARA_SETUP_KEY
+    stability: stable
+    required: false
+    description: Private one-time installation key containing 32 random bytes encoded as unpadded base64url.
 
   - name: AUTHARA_USERNAME_LOGIN_ENABLED
     stability: stable

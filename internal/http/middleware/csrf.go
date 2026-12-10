@@ -93,7 +93,10 @@ func RequireSameOriginForm(next http.Handler) http.Handler {
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
-		if origin := r.Header.Get("Origin"); origin != "" {
+		// With Referrer-Policy: no-referrer, a same-origin browser form may
+		// serialize Origin as null. Require the browser's same-origin
+		// metadata in that case, and still run the CSRF middleware.
+		if origin := r.Header.Get("Origin"); origin != "" && !(origin == "null" && site == "same-origin") {
 			u, err := url.Parse(origin)
 			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || !strings.EqualFold(u.Host, r.Host) || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
 				http.Error(w, "Forbidden", http.StatusForbidden)
