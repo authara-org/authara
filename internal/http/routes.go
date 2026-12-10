@@ -91,7 +91,7 @@ func managementReturn(r *http.Request) bool {
 
 func managementRecovery(r *http.Request) bool {
 	target, _ := httpctx.ReturnTo(r.Context())
-	return redirect.ManagementRecovery(target)
+	return redirect.ManagementRecovery(target) || redirect.StaffRecovery(target)
 }
 
 func verifiedEmailHandoff(r *http.Request) bool {
@@ -178,6 +178,14 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 			userRoutes := r.With(userUI)
 			r.Get("/setup", uih.SetupPage)
 			r.With(httpmiddleware.LimitRequestBody(16<<10), mw.RequireCSRF).Post("/setup", uih.SetupPost)
+			r.Get("/staff/accept", uih.StaffAcceptancePage)
+			r.Group(func(r chi.Router) {
+				r.Use(httpmiddleware.LimitRequestBody(16 << 10))
+				r.Use(httpmiddleware.RequireSameOriginForm)
+				r.Use(mw.RequireCSRF)
+				r.Post("/staff/accept/preview", uih.StaffAcceptancePreviewPost)
+				r.Post("/staff/accept", uih.StaffAcceptancePost)
+			})
 			r.With(mw.OptionalAppAccessIdentity).Get("/invitations/accept", uih.InvitationAcceptPage)
 
 			// authara internals
@@ -186,7 +194,7 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 			r.With(managementUI, func(next http.Handler) http.Handler {
 				customer := mw.RedirectIfAuthenticated(next)
 				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					if managementReturn(r) {
+					if managementReturn(r) || r.URL.Query().Get("switch_account") == "1" {
 						next.ServeHTTP(w, r)
 						return
 					}
@@ -330,6 +338,7 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 				r.Route("/admin", func(r chi.Router) {
 					r.Get("/", uih.AdminPage)
 					r.Get("/users", uih.AdminUsersPage)
+					r.Get("/staff", uih.AdminStaffPage)
 					r.Get("/users/search", uih.AdminUserSearchGet)
 					r.Get("/users/{userID}", uih.AdminUserDetailPage)
 					r.Get("/failures", uih.AdminFailuresPage)
@@ -355,6 +364,10 @@ func registerRoutes(r chi.Router, cfg ServerConfig, mw Middlewares) {
 					r.Group(func(r chi.Router) {
 						r.Use(mw.RequireCSRF)
 						r.Use(mw.RequireRecentAuthenticationUI)
+
+						r.With(httpmiddleware.LimitRequestBody(8<<10)).Post("/staff", uih.AdminStaffInvitePost)
+						r.With(httpmiddleware.LimitRequestBody(8<<10)).Post("/staff/{invitationID}/reissue", uih.AdminStaffReissuePost)
+						r.Post("/staff/{invitationID}/revoke", uih.AdminStaffRevokePost)
 
 						r.Post("/users/{userID}/disable", uih.DisableUserPost)
 						r.Post("/users/{userID}/enable", uih.EnableUserPost)

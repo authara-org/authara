@@ -169,6 +169,14 @@ func (s *Service) ResendChallenge(
 	challengeID uuid.UUID,
 	now time.Time,
 ) error {
+	return s.resendChallenge(ctx, challengeID, now, "")
+}
+
+func (s *Service) ResendPasswordResetChallenge(ctx context.Context, challengeID uuid.UUID, now time.Time) error {
+	return s.resendChallenge(ctx, challengeID, now, domain.ChallengePurposePasswordReset)
+}
+
+func (s *Service) resendChallenge(ctx context.Context, challengeID uuid.UUID, now time.Time, purpose domain.ChallengePurpose) error {
 	policy := s.policy.CurrentChallenge()
 	var resultErr error
 
@@ -178,6 +186,9 @@ func (s *Service) ResendChallenge(
 			return err
 		}
 
+		if purpose != "" && challenge.Purpose != purpose {
+			return store.ErrorChallengeNotFound
+		}
 		if err := s.validateChallengeForResend(challenge, now, policy.MinimumResendInterval); err != nil {
 			resultErr = err
 			return nil

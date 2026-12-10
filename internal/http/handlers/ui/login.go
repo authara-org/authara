@@ -20,7 +20,7 @@ import (
 
 func (h *UIHandler) LoginPage(w http.ResponseWriter, r *http.Request) {
 	cookiePolicy := h.sessionCookiePolicy()
-	if flow.TryRedirectAuthenticated(w, r, h.Session, cookiePolicy.AccessTokenTTL, cookiePolicy.RefreshTokenTTL) {
+	if r.URL.Query().Get("switch_account") != "1" && flow.TryRedirectAuthenticated(w, r, h.Session, cookiePolicy.AccessTokenTTL, cookiePolicy.RefreshTokenTTL) {
 		return
 	}
 

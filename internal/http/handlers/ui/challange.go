@@ -222,7 +222,11 @@ func (h *UIHandler) ResendChallengePost(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	err = h.Challenge.ResendChallenge(ctx, challengeID, time.Now().UTC())
+	if h.UserUIEnabled != nil && !h.UserUIEnabled() {
+		err = h.Challenge.ResendPasswordResetChallenge(ctx, challengeID, time.Now().UTC())
+	} else {
+		err = h.Challenge.ResendChallenge(ctx, challengeID, time.Now().UTC())
+	}
 	if err != nil && !isExpectedChallengeResendError(err) {
 		_ = h.Render(
 			w,

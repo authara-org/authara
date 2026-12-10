@@ -818,6 +818,10 @@ func (s *Service) StartAccountRecoveryProviderLink(
 			return err
 		}
 
+		if user.AccountKind != domain.AccountKindStandard {
+			return ErrPendingProviderLinkInvalid
+		}
+
 		providerUserID := in.ProviderUserID
 		providerEmail := in.Email
 		created, err := s.store.CreatePendingProviderLink(txCtx, domain.PendingProviderLink{
@@ -986,7 +990,7 @@ func (s *Service) CompleteAccountRecoveryProviderLinkWithPassword(
 		if err != nil {
 			return err
 		}
-		if user.Email != *link.ProviderEmail {
+		if user.AccountKind != domain.AccountKindStandard || user.Email != *link.ProviderEmail {
 			return ErrPendingProviderLinkInvalid
 		}
 
@@ -1086,7 +1090,7 @@ func (s *Service) CompleteAccountRecoveryProviderLinkWithProviderProof(
 		if err != nil {
 			return err
 		}
-		if user.Email != *link.ProviderEmail {
+		if user.AccountKind != domain.AccountKindStandard || user.Email != *link.ProviderEmail {
 			return ErrPendingProviderLinkInvalid
 		}
 

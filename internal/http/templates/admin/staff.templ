@@ -1,0 +1,116 @@
+package admin
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/authara-org/authara/internal/domain"
+	"github.com/authara-org/authara/internal/http/templates/components/button"
+	"github.com/authara-org/authara/internal/http/templates/components/csrf"
+	"github.com/authara-org/authara/internal/http/templates/components/form"
+)
+
+templ Staff(invites []domain.StaffInvitation, now time.Time, page int, hasNext bool, message, address string, features FeatureFlags) {
+	@AdminShell("staff", features) {
+		<div class="space-y-6">
+			<div class="space-y-3">
+				<h2 class="text-xl font-semibold">Invite staff</h2>
+				<p class="text-sm">Staff enroll with a separate work email. Applications grant their own permissions.</p>
+				if message != "" {
+					<p role="alert" tabindex="-1" autofocus class="text-red-700 dark:text-red-300">{ message }</p>
+				}
+				<form method="post" action="/auth/admin/staff" hx-post="/auth/admin/staff" hx-target="#body" class="max-w-md space-y-3">
+					@csrf.CSRFInput()
+					<label for="staff-email">Work email</label>
+					@form.Input(form.InputConfig{ID: "staff-email", Name: "email", Type: form.Email, Value: address, Required: true, Autocomplete: "email"})
+					@button.Button(button.ButtonConfig{Label: "Invite staff"})
+				</form>
+			</div>
+			<div class="space-y-3">
+				<h2 class="text-lg font-semibold">Invitations</h2>
+				<p class="text-sm">Reissuing replaces the previous link. Revoking closes the invitation. For an enrolled account, use the user detail page to disable access or revoke sessions.</p>
+				if len(invites) == 0 {
+					<p class="text-sm">No invitations on this page.</p>
+				} else {
+					<div class="overflow-x-auto border rounded-lg">
+						<table class="w-full text-sm text-left">
+							<thead>
+								<tr>
+									<th scope="col" class="p-3">Work email</th>
+									<th scope="col" class="p-3">Status</th>
+									<th scope="col" class="p-3">Delivery</th>
+									<th scope="col" class="p-3">Date</th>
+									<th scope="col" class="p-3">Actions</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, invite := range invites {
+									<tr class="border-t border-grey-200 dark:border-grey-800">
+										<td class="p-3 break-all">{ invite.Email }</td>
+										<td class="p-3">{ string(invite.Status(now)) }</td>
+										<td class="p-3">{ staffDeliveryStatus(invite.DeliveryStatus) }</td>
+										<td class="p-3">{ staffInvitationDate(invite) }</td>
+										<td class="p-3">
+											if invite.AcceptedUserID != nil {
+												<a class="underline" href={ templ.SafeURL("/auth/admin/users/"+invite.AcceptedUserID.String()) }>Open user</a>
+											} else if invite.AcceptedAt == nil && invite.RevokedAt == nil {
+												<div class="flex flex-wrap gap-2">
+													@staffInvitationAction(invite, "reissue", "Reissue")
+													@staffInvitationAction(invite, "revoke", "Revoke")
+												</div>
+											}
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+				if page > 1 || hasNext {
+					<nav aria-label="Invitation pages" class="flex gap-4">
+						if page > 1 {
+							<a class="underline" href={ templ.SafeURL("/auth/admin/staff?page="+strconv.Itoa(page-1)) }>Previous</a>
+						}
+						if hasNext {
+							<a class="underline" href={ templ.SafeURL("/auth/admin/staff?page="+strconv.Itoa(page+1)) }>Next</a>
+						}
+					</nav>
+				}
+			</div>
+		</div>
+	}
+}
+
+templ staffInvitationAction(invite domain.StaffInvitation, action, label string) {
+	{{ endpoint := "/auth/admin/staff/"+invite.ID.String()+"/"+action }}
+	<form method="post" action={ templ.SafeURL(endpoint) } hx-post={ endpoint } hx-target="#body">
+		@csrf.CSRFInput()
+		if action == "reissue" {
+			<input type="hidden" name="issued_at" value={ invite.IssuedAt.UTC().Format(time.RFC3339Nano) }/>
+		}
+		@button.Button(button.ButtonConfig{Label: label, Color: button.Light})
+	</form>
+}
+
+func staffDeliveryStatus(status domain.EmailJobStatus) string {
+	switch status {
+	case domain.EmailJobStatusPending, domain.EmailJobStatusProcessing:
+		return "Queued"
+	case domain.EmailJobStatusSent:
+		return "Accepted by mail server"
+	case domain.EmailJobStatusFailed:
+		return "Failed"
+	default:
+		return "Unavailable"
+	}
+}
+
+func staffInvitationDate(invite domain.StaffInvitation) string {
+	if invite.AcceptedAt != nil {
+		return formatTime(*invite.AcceptedAt)
+	}
+	if invite.RevokedAt != nil {
+		return formatTime(*invite.RevokedAt)
+	}
+	return "Expires " + formatTime(invite.ExpiresAt)
+}

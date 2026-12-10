@@ -10,6 +10,7 @@ import (
 	"github.com/authara-org/authara/internal/domain"
 	"github.com/authara-org/authara/internal/http/kit/httpctx"
 	"github.com/authara-org/authara/internal/http/kit/httputil"
+	"github.com/authara-org/authara/internal/http/kit/redirect"
 	"github.com/authara-org/authara/internal/http/kit/render"
 	"github.com/authara-org/authara/internal/http/kit/validation"
 	authview "github.com/authara-org/authara/internal/http/templates/auth"
@@ -88,6 +89,10 @@ func (h *UIHandler) PasswordResetRequestPost(w http.ResponseWriter, r *http.Requ
 	var challengeID string
 
 	user, err := h.Auth.GetUserByEmail(ctx, form.Email)
+	if err == nil && h.UserUIEnabled != nil && !h.UserUIEnabled() &&
+		redirect.StaffRecovery(httpctx.ReturnToOrDefault(ctx)) && user.AccountKind != domain.AccountKindStaff {
+		err = store.ErrUserNotFound
+	}
 	switch {
 	case err == nil:
 		id, err := h.Challenge.CreatePasswordResetChallenge(

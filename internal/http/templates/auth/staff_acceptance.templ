@@ -1,0 +1,58 @@
+package auth
+
+import (
+	"github.com/authara-org/authara/internal/http/templates"
+	"github.com/authara-org/authara/internal/http/templates/components/button"
+	"github.com/authara-org/authara/internal/http/templates/components/csrf"
+	"github.com/authara-org/authara/internal/http/templates/components/form"
+)
+
+type StaffAcceptanceState struct {
+	AppName string
+	Ready bool
+	Unavailable bool
+	Collision bool
+	Email string
+	Proof string
+	Message string
+	SignInPath string
+}
+
+templ StaffAcceptance(page StaffAcceptanceState) {
+	@templates.PartialRender() {
+		@AuthLayout() {
+			@CardHeader()
+			switch {
+			case page.Ready:
+				@HeaderSection("Account ready", "Sign in as staff when you are ready to switch accounts.")
+				<div class="space-y-2">
+					<a class="block underline" href={ templ.SafeURL(page.SignInPath) }>Continue to sign in</a>
+					<a class="block underline" href="/auth/password-reset?return_to=%2Fauth%2Fstaff%2Faccept%3Fready%3D1">Reset staff password</a>
+				</div>
+			case page.Unavailable:
+				@HeaderSection("Request a new invitation", "This link is no longer available. Ask the person who invited you for a new link.")
+				if page.Collision {
+					<p class="mt-4">This work address already belongs to an account. Ask your admin to use a different address.</p>
+				}
+			case page.Email != "":
+				@HeaderSection("Set up your staff account", "Create your password for "+page.AppName+".")
+				<p class="break-all mb-4">{ page.Email }</p>
+				<form method="post" action="/auth/staff/accept" class="space-y-4">
+					@csrf.CSRFInput()
+					<input type="hidden" name="proof" value={ page.Proof }/>
+					@setupError(page.Message, "staff-password")
+					@newStaffPassword("staff-password")
+					@button.Button(button.ButtonConfig{Label: "Accept staff invitation"})
+				</form>
+			default:
+				@HeaderSection("Set up your staff account", "Open your invitation email or paste the invitation code from the end of its link.")
+				<form method="post" action="/auth/staff/accept/preview" data-staff-invitation-preview class="space-y-4">
+					@csrf.CSRFInput()
+					<label for="staff-proof">Invitation code</label>
+					@form.Input(form.InputConfig{ID: "staff-proof", Name: "proof", Type: form.Text, Required: true, Autocomplete: "off"})
+					@button.Button(button.ButtonConfig{Label: "Review invitation"})
+				</form>
+			}
+		}
+	}
+}

@@ -78,3 +78,8 @@ func ManagementRecovery(target string) bool {
 	_, ok := ManagementAudience(u.Query().Get(ReturnToQueryParam))
 	return ok
 }
+
+// StaffRecovery is the native recovery return from the staff acceptance page.
+func StaffRecovery(target string) bool {
+	return target == "/auth/staff/accept?ready=1"
+}
