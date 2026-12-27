@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.1](https://github.com/authara-org/authara/compare/v0.38.0...v0.38.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* enable empty owner setup and cache sealed state ([#109](https://github.com/authara-org/authara/issues/109)) ([dafcf70](https://github.com/authara-org/authara/commit/dafcf7057823439ddefb71d105da39249b9281a8))
+
 ## [0.38.0](https://github.com/authara-org/authara/compare/v0.37.0...v0.38.0) (2026-12-27)
 
 
