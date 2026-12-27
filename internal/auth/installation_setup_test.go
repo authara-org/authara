@@ -55,3 +55,31 @@ func TestInstallationClaimCreatesOneUnverifiedOwner(t *testing.T) {
 		}
 	})
 }
+
+func TestRecoverEmptySealedInstallation(t *testing.T) {
+	tdb := testutil.OpenTestDB(t)
+	testutil.WithRollbackTx(t, tdb, func(ctx context.Context) {
+		transaction := ctx.Value(store.DbKey).(*sql.Tx)
+		_, err := transaction.ExecContext(ctx, `
+			UPDATE installation_setup SET state = 'sealed', sealed_at = now() WHERE singleton`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const key = "test-key-not-a-deployment-secret"
+		in := StaffPasswordInput{Email: "recovery-owner@example.test", Password: "sample-password"}
+		svc := New(Config{Store: tdb.Store, Tx: tdb.Tx, SetupKey: key})
+
+		if err := svc.ClaimInstallation(ctx, key, in); !errors.Is(err, ErrSetupSealed) {
+			t.Fatalf("adding a setup key reopened sealed setup: %v", err)
+		}
+		if enabled, err := tdb.Store.RecoverEmptyInstallation(ctx); err != nil || !enabled {
+			t.Fatalf("arm empty-installation recovery: enabled=%t, err=%v", enabled, err)
+		}
+		if err := svc.ClaimInstallation(ctx, key, in); err != nil {
+			t.Fatal(err)
+		}
+		if enabled, err := tdb.Store.RecoverEmptyInstallation(ctx); err != nil || enabled {
+			t.Fatalf("reopened initialized installation: enabled=%t, err=%v", enabled, err)
+		}
+	})
+}

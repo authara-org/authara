@@ -6,6 +6,7 @@ import (
 	"github.com/authara-org/authara/internal/http/templates/components/button"
 	"github.com/authara-org/authara/internal/http/templates/components/csrf"
 	"github.com/authara-org/authara/internal/http/templates/components/form"
+	"github.com/authara-org/authara/internal/http/templates/components/theme"
 )
 
 type SetupState struct {
@@ -23,39 +24,60 @@ type SetupState struct {
 templ InstallationSetup(page SetupState) {
 	@templates.PartialRender() {
 		@AuthLayout() {
-			@CardHeader()
+			<div class="mb-8 flex items-center justify-between gap-4">
+				<span class="text-sm font-semibold text-grey-800 dark:text-grey-200">{ page.AppName }</span>
+				<div class="sm:hidden">
+					@theme.ThemeToggle()
+				</div>
+			</div>
 			if page.Ready {
-				@HeaderSection("Authara is ready", "Sign in with your owner credentials.")
+				@setupHeading("Owner setup is closed", "Sign in with an existing account to manage this installation.")
+				@managementSignInLinks()
+				<p class="mt-6 text-sm leading-6 text-grey-600 dark:text-grey-400">If this installation has no accounts, ask the deployment operator to enable empty-installation recovery.</p>
 				if page.RequireVerification {
-					<p class="text-sm mb-4">Verify your email when prompted. If the code does not arrive, check the SMTP configuration and request a new code after delivery recovers.</p>
+					<p class="mt-3 text-sm leading-6 text-grey-600 dark:text-grey-400">Verify your email when prompted. If the code does not arrive, ask your deployment operator to check mail delivery.</p>
 				}
-				@managementSignInLinks()
 			} else if page.Unavailable {
-				@HeaderSection("Setup is unavailable", "Browser setup requires a fresh installation and its deployment setup key.")
-				@managementSignInLinks()
+				@setupHeading("Owner setup is unavailable", "A deployment operator needs to configure the setup key before the first owner can sign up.")
+				<p class="rounded-xl border border-grey-200 p-4 text-sm leading-6 text-grey-700 dark:border-grey-700 dark:text-grey-300">Set <code class="font-semibold">AUTHARA_SETUP_KEY</code> in the deployment and restart Authara. Return to this page to create the owner.</p>
 			} else {
-				@HeaderSection("Set up "+page.AppName, "Continue if you installed Authara and have its deployment setup key.")
-				<form method="post" action="/auth/setup" class="space-y-4">
+				@setupHeading("Create your first operator", "This account will own the installation and can sign in to Authara Admin and Operator.")
+				<form method="post" action="/auth/setup" class="space-y-5 text-sm text-grey-800 dark:text-grey-200">
 					@csrf.CSRFInput()
 					@setupError(page.Message, page.Field)
-					<label for="setup-key">Setup key</label>
-					@form.Input(form.InputConfig{ID: "setup-key", Name: "setup_key", Type: form.Password, Required: true, Autocomplete: "off"})
-					<label for="setup-email">Email</label>
-					@form.Input(form.InputConfig{ID: "setup-email", Name: "email", Type: form.Email, Required: true, Value: page.Email, Autocomplete: "email"})
+					<div class="space-y-2 rounded-xl border border-grey-200 bg-grey-50 p-4 dark:border-grey-700 dark:bg-grey-950">
+						<label class="block font-medium" for="setup-key">Deployment setup key</label>
+						@form.Input(form.InputConfig{ID: "setup-key", Name: "setup_key", Type: form.Password, Required: true, Autocomplete: "off", Attrs: templ.Attributes{"aria-describedby": "setup-key-help"}})
+						<p id="setup-key-help" class="leading-5 text-grey-600 dark:text-grey-400">Use the value of <code>AUTHARA_SETUP_KEY</code> from your deployment. It proves you control this installation.</p>
+					</div>
+					<div class="space-y-2">
+						<label class="block font-medium" for="setup-email">Work email</label>
+						@form.Input(form.InputConfig{ID: "setup-email", Name: "email", Type: form.Email, Required: true, Value: page.Email, Autocomplete: "email"})
+					</div>
 					if page.UsernameEnabled {
-						<label for="setup-username">Username</label>
-						@form.Input(form.InputConfig{ID: "setup-username", Name: "username", Type: form.Text, Required: true, Value: page.Username, Autocomplete: "username"})
+						<div class="space-y-2">
+							<label class="block font-medium" for="setup-username">Username</label>
+							@form.Input(form.InputConfig{ID: "setup-username", Name: "username", Type: form.Text, Required: true, Value: page.Username, Autocomplete: "username"})
+						</div>
 					}
-					@newStaffPassword("setup-password")
-					@button.Button(button.ButtonConfig{Label: "Create instance owner"})
+					<div class="space-y-2">
+						@newStaffPassword("setup-password")
+					</div>
+					@button.Button(button.ButtonConfig{Label: "Create owner account"})
+					<p class="text-sm text-grey-600 dark:text-grey-400">Setup closes when the owner account is created. Remove the setup key from your deployment afterward.</p>
 				</form>
 			}
 		}
 	}
 }
 
+templ setupHeading(title, description string) {
+	<h1 class="text-2xl font-semibold tracking-tight text-grey-950 dark:text-grey-50 sm:text-3xl">{ title }</h1>
+	<p class="mb-6 mt-2 text-sm leading-6 text-grey-600 dark:text-grey-300">{ description }</p>
+}
+
 templ newStaffPassword(id string) {
-	<label for={ id }>Password</label>
+	<label class="block font-medium" for={ id }>Password</label>
 	<div x-data="{ show: false }" class="relative">
 		@form.Input(form.InputConfig{ID: id, Name: "password", Type: form.Password, Class: "!pr-12", Required: true, Autocomplete: "new-password", Attrs: templ.Attributes{":type": "show ? 'text' : 'password'"}})
 		@passwordToggleButton()
@@ -75,8 +97,8 @@ templ setupError(message, field string) {
 }
 
 templ managementSignInLinks() {
-	<div class="space-y-2">
-		<a class="block underline" href={ templ.SafeURL(redirect.WithReturnTo("/auth/login", "/auth/admin")) }>Sign in to Authara Admin</a>
-		<a class="block underline" href={ templ.SafeURL(redirect.WithReturnTo("/auth/login", "/auth/operator")) }>Sign in to Authara Operator</a>
+	<div class="grid gap-3">
+		@button.LinkButton(button.LinkButtonConfig{Href: redirect.WithReturnTo("/auth/login", "/auth/operator"), Label: "Sign in to Authara Operator"})
+		@button.LinkButton(button.LinkButtonConfig{Href: redirect.WithReturnTo("/auth/login", "/auth/admin"), Label: "Sign in to Authara Admin", Color: button.Light, Variant: button.Outline})
 	</div>
 }

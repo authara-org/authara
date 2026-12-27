@@ -109,8 +109,9 @@ async function run() {
     const invitee = await guest.newPage();
 
     step = "browser setup and concurrent submission";
-    await admin.goto(new URL("/auth/setup", base).href);
-    await admin.getByRole("button", { name: "Create instance owner" }).waitFor();
+    await admin.goto(new URL("/auth/operator", base).href);
+    assert.equal(new URL(admin.url()).pathname, "/auth/setup");
+    await admin.getByRole("button", { name: "Create owner account" }).waitFor();
     await admin.locator("#setup-key").fill(setupKey);
     await admin.locator("#setup-email").fill(owners[0]);
     await admin.locator("#setup-password").fill(password);
@@ -123,12 +124,12 @@ async function run() {
         form: { csrf_token: csrf, setup_key: setupKey, email: owners[1], password },
         maxRedirects: 0,
       }),
-      admin.getByRole("button", { name: "Create instance owner" }).click(),
+      admin.getByRole("button", { name: "Create owner account" }).click(),
     ]);
     assert.equal(contender.status(), 303);
-    await admin.getByRole("heading", { name: "Authara is ready" }).waitFor();
+    await admin.getByRole("heading", { name: "Owner setup is closed" }).waitFor();
     await invitee.goto(new URL("/auth/setup", base).href);
-    await invitee.getByRole("heading", { name: "Authara is ready" }).waitFor();
+    await invitee.getByRole("heading", { name: "Owner setup is closed" }).waitFor();
     assert.equal(await invitee.locator("#setup-key").count(), 0);
 
     const ownerLogin = await Promise.all(owners.map((email) => tokenLogin(guest.request, email, "admin")));
@@ -200,7 +201,7 @@ async function run() {
       data: { refresh_token: credentials.refresh_token, audience },
     });
     for (const audience of ["admin", "operator"]) {
-      assert.equal((await refresh(audience)).status(), 403);
+      assert.equal((await refresh(audience)).status(), 401);
     }
     const refreshed = await refresh("app");
     assert.equal(refreshed.status(), 200);

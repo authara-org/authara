@@ -31,6 +31,7 @@ type ServerConfig struct {
 	JWKS              http.Handler
 	UserUIEnabled     func() bool
 	ErrorPageURL      func(int) string
+	SetupState        func(context.Context) (string, error)
 
 	disableOpenAPIValidation        bool
 	strictOpenAPIResponseValidation bool

@@ -30,3 +30,28 @@ func (s *Store) SealInstallationClaim(ctx context.Context) (bool, error) {
 	}
 	return sealed, err
 }
+
+// RecoverEmptyInstallation locks account creation while arming an operator-requested claim.
+func (s *Store) RecoverEmptyInstallation(ctx context.Context) (bool, error) {
+	if _, ok := ctx.Value(DbKey).(*sql.Tx); !ok {
+		return false, errors.New("installation recovery requires a transaction")
+	}
+	if _, err := s.exec(ctx, `
+		LOCK TABLE users, organizations, staff_invitations IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		return false, err
+	}
+	var enabled bool
+	err := s.queryRow(ctx, `
+		UPDATE installation_setup
+		SET state = 'claimable', sealed_at = NULL
+		WHERE singleton AND state = 'sealed'
+		  AND NOT EXISTS (SELECT FROM users)
+		  AND NOT EXISTS (SELECT FROM organizations)
+		  AND NOT EXISTS (SELECT FROM staff_invitations)
+		  AND NOT EXISTS (SELECT FROM admin_audit_events WHERE action = 'installation.claimed')
+		RETURNING true`).Scan(&enabled)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return enabled, err
+}

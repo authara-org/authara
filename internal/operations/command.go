@@ -11,7 +11,7 @@ import (
 	"github.com/authara-org/authara/internal/identity"
 )
 
-const operationalCommandUsage = "usage: authara <operator|admin> <grant|revoke> --email user@example.com | authara allowlist <add|remove> --email user@example.com"
+const operationalCommandUsage = "usage: authara <operator|admin> <grant|revoke> --email user@example.com | authara allowlist <add|remove> --email user@example.com | authara setup recover-empty"
 
 type operationalCommand struct {
 	target string
@@ -23,7 +23,7 @@ type operationalCommandExecutor func(context.Context, operationalCommand) (strin
 
 func IsCommand(name string) bool {
 	switch name {
-	case "operator", "admin", "allowlist":
+	case "operator", "admin", "allowlist", "setup":
 		return true
 	default:
 		return false
@@ -60,6 +60,11 @@ func parseOperationalCommand(args []string) (operationalCommand, error) {
 
 	target, action := args[0], args[1]
 	switch target {
+	case "setup":
+		if action == "recover-empty" && len(args) == 2 {
+			return operationalCommand{target: target, action: action}, nil
+		}
+		return operationalCommand{}, errors.New(operationalCommandUsage)
 	case "operator", "admin":
 		if action != "grant" && action != "revoke" {
 			return operationalCommand{}, errors.New(operationalCommandUsage)

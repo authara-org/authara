@@ -5,7 +5,8 @@ info:
   version: 0.1.0
   description: |
     Public browser-facing and internal server-to-server JSON APIs exposed by Authara.
-    HTML routes and deployment behavior are intentionally outside this description.
+    HTML routes are outside this description. A fresh or claimable installation redirects
+    application requests to /auth/setup until the deployment owner completes setup.
 
 servers:
   - url: /

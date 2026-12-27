@@ -25,11 +25,37 @@ administrators.
    The database has sealed setup. Visit `/auth/setup` to verify it links to
    management sign-in.
 
+Fresh installations redirect application requests under `/auth` to
+`/auth/setup` until the owner claim commits. Setup, static assets, service
+probes, version and JWKS stay available. If no key is configured, the setup
+page explains how the deployment operator can enable the claim. Existing
+sealed installations continue to use their current accounts.
+
+The key is a temporary deployment credential. It proves that the person
+creating the first privileged account controls the installation. Keep it
+outside the repository and remove it after the claim.
+
 The owner commit is independent of SMTP. With email verification required,
 restore delivery and request a new code before proceeding to a protected page.
 The [email operations guide](operator-email-templates.md) covers SMTP diagnostics and delivery
 states. A used instance retains its existing access and the
 [deployment-admin recovery workflow](admin-dashboard.md).
+
+## Recover a sealed installation with no accounts
+
+For an installation that was sealed before its first account was created,
+confirm that the selected database is the intended empty Authara database and
+retain a backup. Configure a new `AUTHARA_SETUP_KEY` for every Core replica.
+From a trusted deployment shell with the same deployment environment, run:
+
+```sh
+authara setup recover-empty
+```
+
+This enables the normal browser claim only if the installation is sealed
+and has no users, organizations, staff invitations, or recorded owner claim.
+It preserves the installed schemas and data. Open `/auth/setup`, complete the
+first owner claim, then remove the setup key from all replicas.
 
 ## Invite and offboard staff
 

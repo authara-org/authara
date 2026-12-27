@@ -41,6 +41,9 @@ func NewRouter(cfg ServerConfig, mw Middlewares) http.Handler {
 	r.Use(httpmiddleware.Recoverer(cfg.Logger))
 	r.Use(middleware.Timeout(30 * time.Second))
 	r.Use(httpmiddleware.RequestLogger(cfg.Logger))
+	if cfg.SetupState != nil {
+		r.Use(installationSetupGate(cfg.SetupState))
+	}
 	if !cfg.disableOpenAPIValidation {
 		r.Use(openapicontract.ValidationMiddleware(cfg.Logger, cfg.Dev || cfg.strictOpenAPIResponseValidation))
 	}

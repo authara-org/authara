@@ -52,6 +52,10 @@ func executeOperationalCommandFromEnvironment(ctx context.Context, command opera
 		return "", fmt.Errorf("load config: %w", err)
 	}
 
+	if command.target == "setup" && cfg.Authentication.SetupKey == "" {
+		return "", errors.New("configure AUTHARA_SETUP_KEY before enabling empty-installation recovery")
+	}
+
 	st, err := bootstrap.NewStore(cfg, nil)
 	if err != nil {
 		return "", fmt.Errorf("connect database: %w", err)
@@ -62,6 +66,22 @@ func executeOperationalCommandFromEnvironment(ctx context.Context, command opera
 
 	if err := bootstrap.CheckSchemaVersion(st, schema.RequiredSchemaVersion); err != nil {
 		return "", err
+	}
+
+	if command.target == "setup" {
+		if err := storetx.New(st).WithTransaction(ctx, func(ctx context.Context) error {
+			enabled, err := st.RecoverEmptyInstallation(ctx)
+			if err != nil {
+				return err
+			}
+			if !enabled {
+				return errors.New("recovery requires a sealed installation with no existing users, organizations, staff invitations, or prior owner claim")
+			}
+			return nil
+		}); err != nil {
+			return "", fmt.Errorf("enable installation recovery: %w", err)
+		}
+		return "Owner setup enabled. Open /auth/setup using the deployment setup key.", nil
 	}
 
 	deps := operationalDependencies{

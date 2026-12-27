@@ -170,6 +170,7 @@ func NewHTTPServer(app *App, version string) (*httpserver.Server, error) {
 		JWKS:              meta.JWKS(app.Config.Token.KeySet),
 		UserUIEnabled:     func() bool { return app.Config.CurrentUI().UserEnabled },
 		ErrorPageURL:      func(status int) string { return app.Config.CurrentUI().ErrorPages.URL(status) },
+		SetupState:        app.Store.InstallationSetupState,
 	}, mw)
 
 	return server, nil
