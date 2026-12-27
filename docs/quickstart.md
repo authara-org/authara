@@ -44,7 +44,14 @@ AUTHARA_CHALLENGE_VERIFICATION_CODE_KEYS=challenge-1:YWJjZGVmZ2hpamtsbW5vcHFyc3R
 The example keys are development-only. Generate independent production values
 with `openssl rand -base64 32`.
 
-For the full list of available variables, see the configuration reference.
+Generate a temporary key for first-operator setup and add the output to `.env`:
+
+```bash
+printf 'AUTHARA_SETUP_KEY=%s\n' "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')" >> .env
+```
+
+Keep this file private. See the [instance setup guide](operations/instance-setup.md)
+for the owner claim and email verification.
 
 ---
 
@@ -52,12 +59,11 @@ For the full list of available variables, see the configuration reference.
 
 Authara requires a PostgreSQL database with the correct schema.
 
-Run the migrations container:
+Set `AUTHARA_CORE_VERSION` and `AUTHARA_MIGRATIONS_VERSION` in your shell to the
+compatible tags listed in the [Core release notes](https://github.com/authara-org/authara/releases).
+Then run the migrations container:
 
 ```bash
-export AUTHARA_CORE_VERSION=v0.26.1
-export AUTHARA_MIGRATIONS_VERSION=v0.4.0
-
 docker run --rm \
   --env-file .env \
   ghcr.io/authara-org/authara-migrations:$AUTHARA_MIGRATIONS_VERSION \
@@ -103,15 +109,12 @@ to reach services running on the host machine.
 
 ---
 
-## 5. Open the login page
+## 5. Create the first operator
 
-Open:
-
-```
-http://localhost:3000/auth/login
-```
-
-If everything is running correctly, you should see the Authara login page.
+Open <http://localhost:3000/auth/setup>. Enter the deployment setup key and
+choose the first operator’s email and password. Sign in to Authara Operator
+from the confirmation page, then remove the setup key from `.env` and
+recreate the Core container using the updated file.
 
 ---
 
@@ -146,7 +149,7 @@ services:
     image: nginx:alpine
 
   authara-migrations:
-    image: ghcr.io/authara-org/authara-migrations:${AUTHARA_MIGRATIONS_VERSION:-v0.4.0}
+    image: ghcr.io/authara-org/authara-migrations:${AUTHARA_MIGRATIONS_VERSION:?set the migrations image version}
     env_file:
       - .env
     environment:
@@ -157,7 +160,7 @@ services:
         condition: service_healthy
 
   authara:
-    image: ghcr.io/authara-org/authara-core:${AUTHARA_CORE_VERSION:-v0.26.1}
+    image: ghcr.io/authara-org/authara-core:${AUTHARA_CORE_VERSION:?set the Core image version}
     env_file:
       - .env
     environment:
@@ -193,11 +196,7 @@ Start the stack:
 docker compose up
 ```
 
-Then open:
-
-```
-http://localhost:3000/auth/login
-```
+Then complete the [first-operator setup](#5-create-the-first-operator).
 
 ---
 
