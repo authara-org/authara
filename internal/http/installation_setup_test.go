@@ -58,3 +58,30 @@ func TestInstallationSetupGate(t *testing.T) {
 		})
 	}
 }
+
+func TestInstallationSetupGateCachesOnlySealed(t *testing.T) {
+	state := "claimable"
+	reads := 0
+	handler := installationSetupGate(func(context.Context) (string, error) {
+		reads++
+		return state, nil
+	})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	for _, current := range []string{"claimable", "claimable", "sealed", "sealed", "sealed"} {
+		state = current
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/auth/operator", nil))
+		want := http.StatusSeeOther
+		if current == "sealed" {
+			want = http.StatusNoContent
+		}
+		if res.Code != want {
+			t.Fatalf("state %s: got %d, want %d", current, res.Code, want)
+		}
+	}
+	if reads != 3 {
+		t.Fatalf("read installation state %d times, want 3", reads)
+	}
+}

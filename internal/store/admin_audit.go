@@ -144,12 +144,13 @@ func (s *Store) ListAdminAuditEvents(ctx context.Context, filter AdminAuditEvent
 	return out, nil
 }
 
+// Keep the owner claim as a durable record that prevents reopening setup.
 func (s *Store) DeleteAdminAuditEventsBefore(ctx context.Context, cutoff time.Time, batchSize int) (int64, error) {
 	res, err := s.exec(ctx, `
 		WITH oldest AS (
 			SELECT id
 			FROM admin_audit_events
-			WHERE created_at < $1
+			WHERE created_at < $1 AND action <> 'installation.claimed'
 			ORDER BY created_at, id
 			FOR UPDATE SKIP LOCKED
 			LIMIT $2

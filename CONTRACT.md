@@ -200,8 +200,10 @@ A fresh or claimable installation redirects application requests under `/auth`
 to `/auth/setup` before request validation. Setup, static assets, probes,
 version and JWKS remain available. Configure `AUTHARA_SETUP_KEY` to complete
 the owner claim. Once the claim commits, routes resume their ordinary behavior.
-Sealed installations continue to use their existing accounts or the documented
-operator recovery procedure for an empty installation.
+A deployment with `AUTHARA_SETUP_KEY` can enable setup on a sealed instance
+without users, organizations, staff invitations, or a prior owner claim. A
+replica can cache a sealed state until restart. Restart all replicas when
+reopening setup.
 
 ## HTMX redirects
 Use of `HX-Redirect` is stable once documented.

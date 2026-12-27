@@ -134,9 +134,9 @@ value to `true`.
 
 `AUTHARA_SETUP_KEY` is required to complete the first-operator claim on a
 fresh installation. Generate 32 random bytes as unpadded base64url, provide
-the same value to all replicas, and remove it after the claim. Sealed
-installations keep normal authentication. For a sealed instance without
-accounts, follow the [empty-installation recovery procedure](../operations/instance-setup.md#recover-a-sealed-installation-with-no-accounts).
+the same value to all replicas, and remove it after the claim. Startup can enable
+setup on a sealed installation that is still empty and has no owner claim.
+Restart all replicas when enabling setup. See the [empty-installation recovery procedure](../operations/instance-setup.md#recover-a-sealed-installation-with-no-accounts).
 
 `AUTHARA_STAFF_SIGN_IN_RETURN_TO` is an optional startup-only same-origin
 application path shown after staff enrollment. See the [instance setup

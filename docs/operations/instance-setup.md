@@ -1,10 +1,11 @@
 # Instance setup and staff accounts
 
 Apply the migrations image listed in the Core release's `authara-images.env`
-before starting the corresponding Core image. The standard migrations image
-records whether it started with an unused Authara database. Upgraded and
-ambiguous databases open with setup sealed, including those with no active
-administrators.
+before starting the corresponding Core image. With `AUTHARA_SETUP_KEY`
+configured, Core checks whether the installation has any users, organizations,
+staff invitations, or a previous owner claim. An empty installation can enter
+setup even if the deployment provisioned its schema ahead of time. A previous
+owner claim remains recorded after audit cleanup and user deletion.
 
 ## Set up a fresh instance
 
@@ -28,8 +29,9 @@ administrators.
 Fresh installations redirect application requests under `/auth` to
 `/auth/setup` until the owner claim commits. Setup, static assets, service
 probes, version and JWKS stay available. If no key is configured, the setup
-page explains how the deployment operator can enable the claim. Existing
-sealed installations continue to use their current accounts.
+page explains how the deployment operator can enable the claim. During setup,
+replicas read the state live. After a replica sees setup sealed, it keeps that
+state in memory until restart.
 
 The key is a temporary deployment credential. It proves that the person
 creating the first privileged account controls the installation. Keep it
@@ -45,8 +47,10 @@ states. A used instance retains its existing access and the
 
 For an installation that was sealed before its first account was created,
 confirm that the selected database is the intended empty Authara database and
-retain a backup. Configure a new `AUTHARA_SETUP_KEY` for every Core replica.
-From a trusted deployment shell with the same deployment environment, run:
+retain a backup. Configure a new `AUTHARA_SETUP_KEY` and restart all Core
+replicas. Core automatically enables the claim if the installation is eligible.
+To arm it explicitly before restarting, use a trusted deployment shell with
+the same deployment environment:
 
 ```sh
 authara setup recover-empty
@@ -54,8 +58,9 @@ authara setup recover-empty
 
 This enables the normal browser claim only if the installation is sealed
 and has no users, organizations, staff invitations, or recorded owner claim.
-It preserves the installed schemas and data. Open `/auth/setup`, complete the
-first owner claim, then remove the setup key from all replicas.
+It preserves the installed schemas and data. Restart all Core replicas after
+running the command to clear any cached sealed state. Open `/auth/setup`,
+complete the first owner claim, then remove the setup key from all replicas.
 
 ## Invite and offboard staff
 
