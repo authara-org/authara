@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.38.0](https://github.com/authara-org/authara/compare/v0.37.0...v0.38.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* A fresh installation requires `AUTHARA_SETUP_KEY` and a completed owner claim before normal browser and API authentication becomes available. Sealed installations retain their existing behavior.
+
+### Features
+
+* require first-operator setup on fresh installations ([#107](https://github.com/authara-org/authara/issues/107)) ([c8a2ab2](https://github.com/authara-org/authara/commit/c8a2ab257bf9875ebf85b90654314f187ea260d7))
+
 ## [0.37.0](https://github.com/authara-org/authara/compare/v0.36.0...v0.37.0) (2026-12-10)
 
 
