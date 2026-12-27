@@ -50,10 +50,19 @@ func TestRunOperationalCommandParsesSupportedCommands(t *testing.T) {
 	}
 }
 
+func TestParseRecoveryCommand(t *testing.T) {
+	command, err := parseOperationalCommand([]string{"setup", "recover-empty"})
+	if err != nil || command.target != "setup" || command.action != "recover-empty" {
+		t.Fatalf("command=%+v err=%v", command, err)
+	}
+}
+
 func TestRunOperationalCommandRejectsInvalidArguments(t *testing.T) {
 	tests := [][]string{
 		nil,
 		{"operator"},
+		{"setup", "recover"},
+		{"setup", "recover-empty", "extra"},
 		{"operator", "add", "--email", "user@example.com"},
 		{"admin", "remove", "--email", "user@example.com"},
 		{"allowlist", "grant", "--email", "user@example.com"},

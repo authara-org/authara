@@ -196,6 +196,13 @@ Redirect behavior is part of the public contract.
 ## Browser redirects
 Used for login, signup, logout, and protected flows.
 
+A fresh or claimable installation redirects application requests under `/auth`
+to `/auth/setup` before request validation. Setup, static assets, probes,
+version and JWKS remain available. Configure `AUTHARA_SETUP_KEY` to complete
+the owner claim. Once the claim commits, routes resume their ordinary behavior.
+Sealed installations continue to use their existing accounts or the documented
+operator recovery procedure for an empty installation.
+
 ## HTMX redirects
 Use of `HX-Redirect` is stable once documented.
 
