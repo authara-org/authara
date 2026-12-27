@@ -201,7 +201,7 @@ async function run() {
       data: { refresh_token: credentials.refresh_token, audience },
     });
     for (const audience of ["admin", "operator"]) {
-      assert.equal((await refresh(audience)).status(), 403);
+      assert.equal((await refresh(audience)).status(), 401);
     }
     const refreshed = await refresh("app");
     assert.equal(refreshed.status(), 200);
